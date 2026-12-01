@@ -145,6 +145,31 @@ export interface ChatMessage {
   content: string;
 }
 
+// The server mirrors the session's CSRF token into this cookie and expects it
+// back in a header on every state-changing request (see src/security.ts).
+function csrfToken(): string | null {
+  const match = /(?:^|;\s*)tripsheet_csrf=([^;]*)/.exec(document.cookie);
+  return match?.[1] ? decodeURIComponent(match[1]) : null;
+}
+
+/** `fetch` for our own API: same-origin cookies plus the CSRF header. */
+async function apiFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const send = (): Promise<Response> => {
+    const headers = new Headers(init.headers);
+    const token = csrfToken();
+    if (token) headers.set('x-csrf-token', token);
+    return fetch(url, { credentials: 'same-origin', ...init, headers });
+  };
+  const res = await send();
+  if (res.status !== 403) return res;
+  const body = (await res
+    .clone()
+    .json()
+    .catch(() => null)) as { code?: string } | null;
+  // A rejected token comes back with a fresh cookie, so one retry is enough.
+  return body?.code === 'csrf' ? send() : res;
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   // Two traps here, both latent only because nothing passes headers yet.
   // 1. HeadersInit is `Headers | string[][] | Record<string,string>`. Object-spreading
@@ -156,11 +181,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   if (init?.headers) {
     new Headers(init.headers).forEach((value, key) => headers.set(key, value));
   }
-  const res = await fetch(url, {
-    credentials: 'same-origin',
-    ...init,
-    headers,
-  });
+  const res = await apiFetch(url, { ...init, headers });
   if (!res.ok) {
     const text = await res.text();
     throw new Error(text || `${res.status} ${res.statusText}`);
@@ -272,11 +293,7 @@ export const api = {
   },
   getDoc: (id: number) => request<{ doc: ReferenceDoc; items: unknown[] }>(`/api/uploads/${id}`),
   uploadDoc: async (form: FormData) => {
-    const res = await fetch('/api/uploads', {
-      method: 'POST',
-      body: form,
-      credentials: 'same-origin',
-    });
+    const res = await apiFetch('/api/uploads', { method: 'POST', body: form });
     if (!res.ok) throw new Error(await res.text());
     return (await res.json()) as { doc: ReferenceDoc };
   },
