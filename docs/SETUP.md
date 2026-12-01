@@ -61,6 +61,25 @@ stays on disk.
 
 ---
 
+## Request protection
+
+**Reverse proxy.** If browsers reach tripsheet through a proxy, set
+`trust_proxy: 1` in `config.yaml` (the number of proxies in the chain). Without
+it every visitor shares the proxy's address, and so one rate-limit bucket. Leave
+it at `0` when there is no proxy, otherwise clients can forge their address.
+
+**Rate limits.** 1000 requests a minute per client address, and 20 failed
+sign-in or sign-up attempts per 15 minutes. Over the limit returns `429`.
+
+**CSRF token.** Every `POST`, `PUT`, `PATCH` and `DELETE` under `/api` needs an
+`x-csrf-token` header matching the `tripsheet_csrf` cookie of the same session;
+otherwise the reply is `403` with `"code": "csrf"`. The web app does this on its
+own. A script calling the API makes one `GET` first (for example
+`/api/auth/me`), keeps both cookies, and sends the header. Sign-up, sign-in and
+sign-out issue a new token.
+
+---
+
 ## Where things live
 
 | Path | What |

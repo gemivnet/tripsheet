@@ -6,6 +6,11 @@
 # HTTP port the server listens on. Mapped to the host via docker-compose.
 port: 3000
 
+# Number of reverse proxies between visitors and the app (usually 1 behind a
+# single proxy). Leave at 0 when browsers connect directly: a non-zero value
+# then lets a client forge its address and dodge rate limiting.
+trust_proxy: 0
+
 # Emails allowed to sign up for this instance. Anyone not on this list is
 # rejected at signup time. Signup is the only way to create an account;
 # there is no admin UI. Keep this list small — tripsheet is a single-workspace

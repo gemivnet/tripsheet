@@ -13,6 +13,7 @@ import { aiRouter } from './routes/ai.js';
 import { activityRouter } from './routes/activity.js';
 import { participantsRouter } from './routes/participants.js';
 import { devRouter } from './routes/dev.js';
+import { csrfProtection, requestLimiter } from './security.js';
 
 export interface ServerOptions {
   db: DB;
@@ -25,6 +26,12 @@ export interface ServerOptions {
 export function buildServer(opts: ServerOptions): Express {
   const app = express();
 
+  // Behind a reverse proxy the client address comes from X-Forwarded-For; without
+  // this every visitor would share one rate-limit bucket.
+  if (opts.config.trust_proxy > 0) app.set('trust proxy', opts.config.trust_proxy);
+
+  // Must stay ahead of every route and the static files.
+  app.use(requestLimiter());
   app.use(express.json({ limit: '1mb' }));
   app.use(
     cookieSession({
@@ -40,6 +47,8 @@ export function buildServer(opts: ServerOptions): Express {
     res.json({ ok: true });
   });
 
+  // After the health check (which needs no session), before every other API route.
+  app.use('/api', csrfProtection());
   app.use('/api/auth', authRouter(opts.db, opts.config));
   app.use('/api/trips', tripsRouter(opts.db, join(opts.dataDir, 'uploads')));
   app.use('/api', commentsRouter(opts.db));

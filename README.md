@@ -31,7 +31,7 @@ See [docs/SETUP.md](docs/SETUP.md) for full setup details, including how to gene
 - **Backend**: Node 20 + TypeScript (ESM), Express 5, `better-sqlite3`, Anthropic SDK.
 - **Frontend**: React 19 SPA bundled with esbuild.
 - **Persistence**: one SQLite file at `data/tripsheet.db`; uploaded PDFs in `data/uploads/`. Both live in a single volume — back up the `data/` folder to back up the whole app.
-- **Auth**: `argon2id` password hashing + signed session cookies via `cookie-session`. Signup is gated by an allowlist in `config.yaml`.
+- **Auth**: `argon2id` password hashing + signed session cookies via `cookie-session`. Signup is gated by an allowlist in `config.yaml`. Requests are rate limited and state-changing calls carry a CSRF token (see [docs/SETUP.md](docs/SETUP.md#request-protection)).
 - **AI**: Claude Sonnet with the `web_search` tool and extended thinking. System prompt enforces atomic, cited, independently-acceptable suggestions.
 
 ## Development

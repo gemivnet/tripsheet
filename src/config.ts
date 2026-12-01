@@ -5,6 +5,8 @@ import { z } from 'zod';
 const ConfigSchema = z.object({
   port: z.number().int().positive().default(3000),
   allowed_emails: z.array(z.email()).min(1),
+  /** Number of reverse proxies in front of the app; 0 = clients connect directly. */
+  trust_proxy: z.number().int().min(0).default(0),
   ai: z
     .object({
       model: z.string().default('claude-sonnet-4-5'),
