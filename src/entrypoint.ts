@@ -5,7 +5,11 @@ import { dbPath, openDb } from './db/index.js';
 import { migrate } from './db/migrate.js';
 import { buildServer } from './server.js';
 import { scanExistingUploads } from './boot-scan.js';
-import { backfillItemDerivations, backfillTripSlugs } from './boot-backfill.js';
+import {
+  backfillItemDerivations,
+  backfillTripSlugs,
+  restoreBlankedItemTitles,
+} from './boot-backfill.js';
 
 async function main(): Promise<void> {
   const configPath = process.env.CONFIG_PATH ?? 'config.yaml';
@@ -46,6 +50,12 @@ async function main(): Promise<void> {
   const backfill = backfillItemDerivations(db);
   if (backfill.updated > 0) {
     console.log(`Backfilled derived fields on ${backfill.updated} item(s).`);
+  }
+
+  // After the derivation pass, which already refills titles on kinds that derive them.
+  const titles = restoreBlankedItemTitles(db);
+  if (titles.restored > 0) {
+    console.log(`Restored ${titles.restored} item title(s) blanked by an edit.`);
   }
 
   const app = buildServer({ db, config, dataDir, sessionSecret });

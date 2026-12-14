@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from '@jest/globals';
 import { closeDb } from '../src/db/index.js';
-import { backfillItemDerivations } from '../src/boot-backfill.js';
-import { createItem, createTrip } from '../src/routes/trips.js';
+import { backfillItemDerivations, restoreBlankedItemTitles } from '../src/boot-backfill.js';
+import { createItem, createTrip, updateItem } from '../src/routes/trips.js';
 import type { ItemRow } from '../src/types.js';
 import { freshDb } from './helpers/db.js';
 
@@ -20,7 +20,7 @@ function setup() {
     createItem(db, trip.id, { title: '', ...body } as NewItem, userId);
   const row = (id: number): ItemRow =>
     db.prepare<[number], ItemRow>('SELECT * FROM items WHERE id = ?').get(id)!;
-  return { db, add, row };
+  return { db, userId, add, row };
 }
 
 describe('backfillItemDerivations', () => {
@@ -73,5 +73,59 @@ describe('backfillItemDerivations', () => {
     });
     backfillItemDerivations(db);
     expect(backfillItemDerivations(db).updated).toBe(0);
+  });
+});
+
+describe('restoreBlankedItemTitles', () => {
+  /** Replays what the old PATCH schema did: a partial edit that also sent title ''. */
+  function blank(
+    db: ReturnType<typeof setup>['db'],
+    userId: number,
+    item: ItemRow,
+    patch: Record<string, unknown> = {},
+  ): void {
+    const before = db.prepare<[number], ItemRow>('SELECT * FROM items WHERE id = ?').get(item.id)!;
+    updateItem(db, item.id, { ...patch, title: '' }, userId, before);
+  }
+
+  it('puts back the title an edit blanked, from the audit log', async () => {
+    const { db, userId, add, row } = setup();
+    const museum = add({ day_date: '2030-01-10', kind: 'activity', title: 'Museum' });
+    blank(db, userId, museum, { notes: 'Closed Mondays' });
+    // A second partial edit while blank: before and after are both ''.
+    blank(db, userId, museum, { sort_order: 3 });
+    expect(row(museum.id).title).toBe('');
+
+    expect(restoreBlankedItemTitles(db)).toEqual({ restored: 1 });
+    expect(row(museum.id)).toMatchObject({
+      title: 'Museum',
+      notes: 'Closed Mondays',
+      sort_order: 3,
+    });
+    expect(restoreBlankedItemTitles(db)).toEqual({ restored: 0 });
+  });
+
+  it('takes the latest title when an item was retitled and blanked again', () => {
+    const { db, userId, add, row } = setup();
+    const item = add({ day_date: '2030-01-10', kind: 'note', title: 'First' });
+    blank(db, userId, item);
+    updateItem(db, item.id, { title: 'Second' }, userId, row(item.id));
+    blank(db, userId, item);
+
+    restoreBlankedItemTitles(db);
+    expect(row(item.id).title).toBe('Second');
+  });
+
+  it('leaves alone items the user has retitled, and blanks with no history', () => {
+    const { db, userId, add, row } = setup();
+    const retitled = add({ day_date: '2030-01-10', kind: 'note', title: 'Old' });
+    blank(db, userId, retitled);
+    updateItem(db, retitled.id, { title: 'New' }, userId, row(retitled.id));
+    const orphan = add({ day_date: '2030-01-10', kind: 'note', title: 'Gone' });
+    db.prepare(`UPDATE items SET title = '' WHERE id = ?`).run(orphan.id);
+
+    expect(restoreBlankedItemTitles(db)).toEqual({ restored: 0 });
+    expect(row(retitled.id).title).toBe('New');
+    expect(row(orphan.id).title).toBe('');
   });
 });

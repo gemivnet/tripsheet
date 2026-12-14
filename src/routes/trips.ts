@@ -28,13 +28,10 @@ const TripBody = z.object({
   default_tz: z.string().max(60).nullable().optional(),
 });
 
-const ItemBody = z.object({
+const ItemFields = z.object({
   day_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   kind: z.enum(ITEM_KINDS as readonly [string, ...string[]]),
-  // Allowed empty so kinds with derivesTitle (flight, checkin, checkout, meal)
-  // can be created without the user typing a title — applyDerivation fills it.
-  // Falls back to the kind's label if derivation also produces nothing.
-  title: z.string().max(300).optional().default(''),
+  title: z.string().max(300).optional(),
   start_time: z.string().max(20).nullable().optional(),
   end_time: z.string().max(20).nullable().optional(),
   location: z.string().max(300).nullable().optional(),
@@ -50,7 +47,17 @@ const ItemBody = z.object({
   attributes: z.record(z.string(), z.unknown()).optional(),
 });
 
-const ItemPatch = ItemBody.partial();
+const ItemBody = ItemFields.extend({
+  // Allowed empty so kinds with derivesTitle (flight, checkin, checkout, meal)
+  // can be created without the user typing a title — applyDerivation fills it.
+  // Falls back to the kind's label if derivation also produces nothing.
+  title: z.string().max(300).optional().default(''),
+});
+
+// Built from ItemFields, never ItemBody.partial(): since zod 4 a .default() still fires
+// inside .partial(), so every PATCH that left the title out (a notes edit, a drag to
+// reorder, a time zone change) came through as title '' and blanked the item.
+const ItemPatch = ItemFields.partial();
 
 type TripBodyT = z.infer<typeof TripBody>;
 type ItemBodyT = z.infer<typeof ItemBody>;

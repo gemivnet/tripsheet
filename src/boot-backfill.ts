@@ -148,3 +148,47 @@ export function backfillItemDerivations(db: DB): { updated: number; scanned: num
 
   return { updated, scanned: items.length };
 }
+
+/**
+ * Put back item titles blanked by a validation bug: under zod 4 the item PATCH schema
+ * applied its create-time `title: ''` default to every partial edit, so any edit that
+ * left the title out (a notes change, a drag to reorder, a time zone change) stored ''.
+ *
+ * Every such edit wrote an audit row holding the row before and after it, so the lost
+ * title is recoverable: for each item whose title is still '', take the most recent
+ * update whose `before.title` was non-empty and whose `after.title` was ''. Items the
+ * user has since retitled are not touched, and kinds whose title is derived were already
+ * refilled by backfillItemDerivations.
+ *
+ * Idempotent and resumable: only rows whose title is still '' are read or written.
+ */
+export function restoreBlankedItemTitles(db: DB): { restored: number } {
+  const rows = db
+    .prepare<[], { id: number; title: string }>(
+      `
+      SELECT i.id,
+             (SELECT json_extract(a.diff_json, '$.before.title')
+                FROM audit_log a
+               WHERE a.entity = 'item'
+                 AND a.entity_id = i.id
+                 AND a.action = 'update'
+                 AND json_valid(a.diff_json)
+                 AND json_extract(a.diff_json, '$.after.title') = ''
+                 AND COALESCE(json_extract(a.diff_json, '$.before.title'), '') != ''
+               ORDER BY a.id DESC
+               LIMIT 1) AS title
+        FROM items i
+       WHERE i.title = ''
+    `,
+    )
+    .all()
+    .filter((r) => typeof r.title === 'string' && r.title !== '');
+  if (rows.length === 0) return { restored: 0 };
+
+  const update = db.prepare(`UPDATE items SET title = ? WHERE id = ? AND title = ''`);
+  let restored = 0;
+  db.transaction(() => {
+    for (const r of rows) restored += update.run(r.title, r.id).changes;
+  })();
+  return { restored };
+}
