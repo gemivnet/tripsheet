@@ -561,7 +561,7 @@ function applyDerivation(body: ItemBodyT): ItemBodyT {
 
 /**
  * Content-Disposition for a trip's PDF. The plain `filename` is ASCII only, so a
- * name with no ASCII letters at all (a trip named in Japanese, say) used to come
+ * name with no ASCII letters at all (one written wholly in a non-Latin script) used to come
  * out as ".pdf", a hidden file on macOS and Linux. It now falls back to "trip",
  * and `filename*` carries the real name for browsers that read it (all current ones).
  */

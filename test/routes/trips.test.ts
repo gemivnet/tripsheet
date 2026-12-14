@@ -289,9 +289,9 @@ describe('pdfDisposition', () => {
   });
 
   it('never yields a bare ".pdf" for a name with no ASCII letters', () => {
-    const header = pdfDisposition('東京');
+    const header = pdfDisposition('旅行');
     expect(header).toContain('filename="trip.pdf"');
-    expect(header).toContain(`filename*=UTF-8''${encodeURIComponent('東京.pdf')}`);
+    expect(header).toContain(`filename*=UTF-8''${encodeURIComponent('旅行.pdf')}`);
   });
 
   it('strips characters no filename can hold and survives a cut through an emoji', () => {
