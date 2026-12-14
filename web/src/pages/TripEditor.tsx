@@ -12,7 +12,7 @@ import {
 import { ParticipantRibbon } from '../components/ParticipantRibbon.js';
 import { Timeline } from '../components/Timeline.js';
 import { RightPane, UploadDrawer } from '../components/RightPane.js';
-import { Avatar, buildDays } from '../components/shared.js';
+import { Avatar, addDays, buildDays } from '../components/shared.js';
 import type { EditorState, RightTab } from '../components/editor-state.js';
 import { useToast } from '../components/Toast.js';
 
@@ -264,9 +264,7 @@ export function TripEditorPage({
 
   const addDay = useCallback(async (): Promise<void> => {
     if (!trip) return;
-    const next = new Date(trip.end_date + 'T12:00:00');
-    next.setDate(next.getDate() + 1);
-    const nextDate = next.toISOString().slice(0, 10);
+    const nextDate = addDays(trip.end_date, 1);
     const { trip: updated } = await api.updateTrip(tripId, { end_date: nextDate });
     setTrip(updated);
   }, [trip, tripId]);
@@ -281,9 +279,7 @@ export function TripEditorPage({
         if (mode === 'shift') {
           next = next.map((it) => {
             if (it.day_date <= date) return it;
-            const d = new Date(it.day_date + 'T12:00:00');
-            d.setDate(d.getDate() - 1);
-            return { ...it, day_date: d.toISOString().slice(0, 10) };
+            return { ...it, day_date: addDays(it.day_date, -1) };
           });
         }
         return next;

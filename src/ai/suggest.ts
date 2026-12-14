@@ -13,6 +13,7 @@ import type {
   TripRow,
 } from '../types.js';
 import { callMessages } from './client.js';
+import { addDays } from '../dates.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SYSTEM_PROMPT = readFileSync(join(here, '..', 'prompts', 'suggest.md'), 'utf-8');
@@ -164,9 +165,7 @@ function computeBusyWindows(items: ItemRow[]): BusyWindow[] {
     try {
       const a = JSON.parse(i.attributes_json) as { arrival_day_offset?: number };
       if (a.arrival_day_offset && a.arrival_day_offset > 0) {
-        const d = new Date(i.day_date + 'T12:00:00');
-        d.setDate(d.getDate() + a.arrival_day_offset);
-        endDate = d.toISOString().slice(0, 10);
+        endDate = addDays(i.day_date, a.arrival_day_offset);
         crosses = true;
       }
     } catch {
@@ -176,9 +175,7 @@ function computeBusyWindows(items: ItemRow[]): BusyWindow[] {
       // Wrap-around clock value (e.g. 23:00 → 02:00) — bumps day by 1
       // unless we already know a longer offset.
       if (!crosses) {
-        const d = new Date(i.day_date + 'T12:00:00');
-        d.setDate(d.getDate() + 1);
-        endDate = d.toISOString().slice(0, 10);
+        endDate = addDays(i.day_date, 1);
       }
     }
     if (!endTime) continue;

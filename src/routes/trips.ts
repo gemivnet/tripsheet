@@ -16,6 +16,7 @@ import { defForKind, safeParseAttrs, KINDS } from '../itemKinds/index.js';
 import { buildPdfHtml, type PdfMode } from './pdfTemplate.js';
 import { reimportTrip } from '../ai/parsePdf.js';
 import { generateUniqueTripSlug, looksLikeSlug } from '../slug.js';
+import { addDays } from '../dates.js';
 
 const TripBody = z.object({
   name: z.string().min(1).max(200),
@@ -463,26 +464,18 @@ export function deleteDay(
       const updateDay = db.prepare('UPDATE items SET day_date = ?, updated_at = ? WHERE id = ?');
       const now = new Date().toISOString();
       for (const it of later) {
-        const d = new Date(it.day_date + 'T12:00:00');
-        d.setDate(d.getDate() - 1);
-        updateDay.run(d.toISOString().slice(0, 10), now, it.id);
+        updateDay.run(addDays(it.day_date, -1), now, it.id);
         shifted += 1;
       }
       // Shift mode always shortens at the END, whichever day was removed. Every later item
       // has just slid back one day, so advancing start_date instead would move the whole
       // trip out from under its own items: the item that landed on the old first day would
       // fall outside the range entirely and vanish from the day-enumerated timeline.
-      const d = new Date(trip.end_date + 'T12:00:00');
-      d.setDate(d.getDate() - 1);
-      nextEnd = d.toISOString().slice(0, 10);
+      nextEnd = addDays(trip.end_date, -1);
     } else if (date === trip.end_date) {
-      const d = new Date(trip.end_date + 'T12:00:00');
-      d.setDate(d.getDate() - 1);
-      nextEnd = d.toISOString().slice(0, 10);
+      nextEnd = addDays(trip.end_date, -1);
     } else if (date === trip.start_date) {
-      const d = new Date(trip.start_date + 'T12:00:00');
-      d.setDate(d.getDate() + 1);
-      nextStart = d.toISOString().slice(0, 10);
+      nextStart = addDays(trip.start_date, 1);
     }
 
     let nextTrip = trip;

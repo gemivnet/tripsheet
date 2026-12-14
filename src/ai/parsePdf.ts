@@ -14,6 +14,7 @@ import {
 import { writeAudit } from '../audit.js';
 import { createTrip, createItem } from '../routes/trips.js';
 import { callMessages, hasAnthropicKey } from './client.js';
+import { addDays } from '../dates.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SYSTEM_PROMPT = readFileSync(join(here, '..', 'prompts', 'parse-pdf.md'), 'utf-8');
@@ -437,7 +438,7 @@ function normalizeTitle(s: string): string {
 }
 
 function daysBetween(a: string, b: string): number {
-  const ms = new Date(a + 'T12:00:00').getTime() - new Date(b + 'T12:00:00').getTime();
+  const ms = new Date(a + 'T12:00:00Z').getTime() - new Date(b + 'T12:00:00Z').getTime();
   return Math.round(ms / 86_400_000);
 }
 
@@ -610,9 +611,7 @@ function resolveDayDate(item: ParsedItem, trip: TripRow): string {
     return item.day_date;
   }
   if (item.day_offset && item.day_offset > 0) {
-    const start = new Date(trip.start_date + 'T12:00:00');
-    start.setDate(start.getDate() + item.day_offset - 1);
-    const iso = start.toISOString().slice(0, 10);
+    const iso = addDays(trip.start_date, item.day_offset - 1);
     if (withinRange(iso, trip.start_date, trip.end_date)) return iso;
   }
   return trip.start_date;

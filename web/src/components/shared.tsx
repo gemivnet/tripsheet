@@ -495,12 +495,21 @@ export function formatDayLabel(date: string): string {
 
 export function enumerateDates(start: string, end: string): string[] {
   const out: string[] = [];
-  const s = new Date(start + 'T12:00:00');
-  const e = new Date(end + 'T12:00:00');
-  for (let d = new Date(s); d <= e; d.setDate(d.getDate() + 1)) {
+  // UTC throughout: local noon read back with toISOString() is the previous day on a
+  // device at UTC+13 or beyond, which shifted the whole day list back by one.
+  const s = new Date(start + 'T12:00:00Z');
+  const e = new Date(end + 'T12:00:00Z');
+  for (let d = new Date(s); d <= e; d.setUTCDate(d.getUTCDate() + 1)) {
     out.push(d.toISOString().slice(0, 10));
   }
   return out;
+}
+
+/** Shift a `YYYY-MM-DD` date by whole days, in UTC so the device's zone cannot skew it. */
+export function addDays(date: string, days: number): string {
+  const d = new Date(date + 'T12:00:00Z');
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
 }
 
 /**
