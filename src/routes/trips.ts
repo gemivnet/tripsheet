@@ -633,6 +633,37 @@ export function createItem(db: DB, tripId: number, body: ItemBodyT, userId: numb
   return tx();
 }
 
+/**
+ * An end time a kind computes from other fields (an activity's start + duration, a
+ * package's end-time attribute) has to follow those fields. updateItem only filled an
+ * empty end time, so moving a 90-minute activity from 10:00 to 13:00 left it ending
+ * at 11:30, which the timeline reads as running past midnight, and a new duration or
+ * package end time never showed. When the stored end is the one the kind derived from
+ * the previous state, recompute it from the new state; an end the user typed stays.
+ */
+function followDerivedEnd(before: ItemRow, next: ItemRow, nextAttrsJson: string): string | null {
+  const def = defForKind(next.kind);
+  if (!def.derive || def.ownsTime || !before.end_time) return next.end_time;
+  const parse = (json: string): Record<string, unknown> => {
+    try {
+      return JSON.parse(json) as Record<string, unknown>;
+    } catch {
+      return {};
+    }
+  };
+  const derivedEnd = (
+    kind: ItemKind,
+    attrsJson: string,
+    start: string | null,
+  ): string | null | undefined =>
+    defForKind(kind).derive?.(safeParseAttrs(kind, parse(attrsJson)), { start_time: start })
+      .end_time;
+  if (derivedEnd(before.kind, before.attributes_json, before.start_time) !== before.end_time) {
+    return next.end_time;
+  }
+  return derivedEnd(next.kind, nextAttrsJson, next.start_time) ?? next.end_time;
+}
+
 export function updateItem(
   db: DB,
   id: number,
@@ -675,6 +706,9 @@ export function updateItem(
       next.cost = next.cost ?? merged.cost ?? null;
       next.tz = next.tz ?? merged.tz ?? null;
       next.end_tz = next.end_tz ?? merged.end_tz ?? null;
+    }
+    if (patch.end_time === undefined) {
+      next.end_time = followDerivedEnd(before, next, attrsJson);
     }
     db.prepare(
       `UPDATE items SET day_date = ?, kind = ?, title = ?, start_time = ?, end_time = ?, location = ?, url = ?, confirmation = ?, hours = ?, cost = ?, notes = ?, sort_order = ?, tz = ?, end_tz = ?, attributes_json = ?, updated_at = ? WHERE id = ?`,

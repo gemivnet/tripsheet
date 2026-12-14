@@ -200,6 +200,64 @@ describe('items', () => {
   });
 });
 
+describe('derived end times follow their inputs', () => {
+  const patch = async (trip: TripRow, id: number, body: Record<string, unknown>) =>
+    (await app.client.json<{ item: ItemRow }>('PATCH', `/api/trips/${trip.id}/items/${id}`, body))
+      .item;
+
+  it('moves an activity end with its start and its duration', async () => {
+    const trip = await newTrip();
+    const museum = await newItem(trip, {
+      day_date: '2030-01-10',
+      kind: 'activity',
+      title: 'Museum',
+      start_time: '10:00',
+      attributes: { duration_min: 90 },
+    });
+    expect(museum.end_time).toBe('11:30');
+    expect((await patch(trip, museum.id, { start_time: '13:00' })).end_time).toBe('14:30');
+    expect((await patch(trip, museum.id, { attributes: { duration_min: 120 } })).end_time).toBe(
+      '15:00',
+    );
+  });
+
+  it('keeps an end time the user typed', async () => {
+    const trip = await newTrip();
+    const walk = await newItem(trip, {
+      day_date: '2030-01-10',
+      kind: 'activity',
+      title: 'Walk',
+      start_time: '10:00',
+      attributes: { duration_min: 90 },
+    });
+    await patch(trip, walk.id, { end_time: '12:00' });
+    expect((await patch(trip, walk.id, { start_time: '10:30' })).end_time).toBe('12:00');
+    expect((await patch(trip, walk.id, { notes: 'Bring water' })).end_time).toBe('12:00');
+    const plain = await newItem(trip, {
+      day_date: '2030-01-10',
+      kind: 'activity',
+      title: 'No duration',
+      start_time: '09:00',
+      end_time: '09:45',
+    });
+    expect((await patch(trip, plain.id, { start_time: '08:00' })).end_time).toBe('09:45');
+  });
+
+  it("follows a package's end-time attribute", async () => {
+    const trip = await newTrip();
+    const tour = await newItem(trip, {
+      day_date: '2030-01-10',
+      kind: 'package',
+      title: 'Tour',
+      attributes: { end_time: '17:00' },
+    });
+    expect(tour.end_time).toBe('17:00');
+    expect((await patch(trip, tour.id, { attributes: { end_time: '18:30' } })).end_time).toBe(
+      '18:30',
+    );
+  });
+});
+
 describe('DELETE /api/trips/:id/days/:date', () => {
   async function tripWithDays(): Promise<TripRow> {
     const trip = await newTrip();
