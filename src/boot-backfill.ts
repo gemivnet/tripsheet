@@ -103,8 +103,11 @@ export function backfillItemDerivations(db: DB): { updated: number; scanned: num
         ? (derived.location ?? item.location)
         : (item.location ?? derived.location ?? null);
       const newDayDate = def.ownsTime && derived.day_date ? derived.day_date : item.day_date;
+      // Fall back to the stored start_time, exactly as createItem / updateItem do. An
+      // ownsTime item whose attributes carry no time (an AI suggestion or PDF import that
+      // set only the top-level start_time) would otherwise lose its time on every boot.
       const newStartTime = def.ownsTime
-        ? (derived.start_time ?? null)
+        ? (derived.start_time ?? item.start_time ?? null)
         : (item.start_time ?? derived.start_time ?? null);
       const newEndTime = def.ownsTime
         ? (derived.end_time ?? item.end_time ?? null)
