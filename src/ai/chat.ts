@@ -12,7 +12,7 @@ import type {
   SuggestionRow,
   TripRow,
 } from '../types.js';
-import { callMessages } from './client.js';
+import { callMessagesToEnd } from './resume.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const CHAT_SYSTEM_PROMPT = readFileSync(join(here, '..', 'prompts', 'chat.md'), 'utf-8');
@@ -106,7 +106,7 @@ export async function runChat(
   // Anthropic requires max_tokens > thinking.budget_tokens. Reserve 4096
   // tokens of actual output on top of whatever thinking budget is configured.
   const maxTokens = config.ai.thinking_budget_tokens + 4096;
-  const response = await callMessages<unknown>('chat', {
+  const response = await callMessagesToEnd('chat', {
     model: config.ai.model,
     max_tokens: maxTokens,
     system: systemBlocks,

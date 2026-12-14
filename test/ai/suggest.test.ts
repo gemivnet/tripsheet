@@ -5,11 +5,14 @@ import type { SuggestionRow } from '../../src/types.js';
 // Each test sets the text blocks the "model" answers with.
 let blocks: { type: string; text?: string; citations?: unknown[] }[] = [];
 const requests: Record<string, unknown>[] = [];
+// Replies served before falling back to `blocks`, to script a paused turn.
+let queued: { stop_reason: string; content: typeof blocks }[] = [];
 jest.unstable_mockModule('../../src/ai/client.js', () => ({
   hasAnthropicKey: () => false,
   callMessages: (_caller: string, body: Record<string, unknown>) => {
-    requests.push(body);
-    return Promise.resolve({ stop_reason: 'end_turn', content: blocks });
+    // Deep copy: the caller reuses and extends its messages array between requests.
+    requests.push(JSON.parse(JSON.stringify(body)) as Record<string, unknown>);
+    return Promise.resolve(queued.shift() ?? { stop_reason: 'end_turn', content: blocks });
   },
 }));
 
@@ -30,6 +33,7 @@ const CONFIG: Config = {
 afterEach(() => {
   closeDb();
   requests.length = 0;
+  queued = [];
 });
 
 function setup() {
@@ -105,6 +109,48 @@ describe('runSuggest', () => {
     expect(prompt).toContain('Dates: 2030-01-10 → 2030-01-12');
     // The 23:00-01:00 item wraps past midnight into the next day.
     expect(prompt).toContain('2030-01-10 23:00 → 2030-01-11 01:00');
+  });
+
+  it('takes the answer after narration between searches', async () => {
+    const { db, trip } = setup();
+    blocks = [
+      { type: 'text', text: 'Let me check what is open that week.' },
+      { type: 'server_tool_use' },
+      { type: 'web_search_tool_result' },
+      { type: 'text', text: '{"suggestions":[{"kind":"note","payload":{},"rationale":"Ok."}]}' },
+    ];
+    expect((await runSuggest(db, CONFIG, trip.id)).map((r) => r.rationale)).toEqual(['Ok.']);
+  });
+
+  it('resumes a paused turn by resending it with the partial answer', async () => {
+    const { db, trip } = setup();
+    const paused = [
+      { type: 'text', text: 'Searching.' },
+      { type: 'server_tool_use', id: 'srvtoolu_1' },
+    ];
+    queued = [{ stop_reason: 'pause_turn', content: paused }];
+    blocks = [
+      { type: 'web_search_tool_result', tool_use_id: 'srvtoolu_1' } as (typeof blocks)[number],
+      { type: 'text', text: '{"suggestions":[{"kind":"note","payload":{},"rationale":"Done."}]}' },
+    ];
+
+    const rows = await runSuggest(db, CONFIG, trip.id);
+
+    expect(rows.map((r) => r.rationale)).toEqual(['Done.']);
+    expect(requests).toHaveLength(2);
+    const [first, second] = requests.map((r) => r.messages as { role: string }[]);
+    expect(first).toHaveLength(1);
+    expect(second).toEqual([first[0], { role: 'assistant', content: paused }]);
+  });
+
+  it('gives up on a turn that stays paused', async () => {
+    const { db, trip } = setup();
+    queued = Array.from({ length: 6 }, () => ({
+      stop_reason: 'pause_turn',
+      content: [{ type: 'text', text: 'Still searching.' }],
+    }));
+    await expect(runSuggest(db, CONFIG, trip.id)).rejects.toThrow('still paused after 5 resumes');
+    expect(requests).toHaveLength(6);
   });
 
   it('fails loudly on an unknown trip', async () => {

@@ -12,7 +12,7 @@ import type {
   SuggestionRow,
   TripRow,
 } from '../types.js';
-import { callMessages } from './client.js';
+import { callMessagesToEnd } from './resume.js';
 import { addDays } from '../dates.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -84,7 +84,7 @@ export async function runSuggest(db: DB, config: Config, tripId: number): Promis
   // tokens of actual output on top of the thinking budget so the JSON array
   // of suggestions has room even after extended reasoning.
   const maxTokens = config.ai.thinking_budget_tokens + 8192;
-  const response = await callMessages<unknown>('suggest', {
+  const response = await callMessagesToEnd('suggest', {
     model: config.ai.model,
     max_tokens: maxTokens,
     system: SYSTEM_PROMPT,
@@ -281,5 +281,11 @@ function extractJson(text: string): string {
   // Be lenient: Claude occasionally wraps JSON in a ```json fence despite
   // the "no fence" instruction. Strip it if present.
   const fenced = /```(?:json)?\s*([\s\S]*?)```/.exec(text);
-  return (fenced ? fenced[1] : text).trim();
+  if (fenced) return fenced[1].trim();
+  // With web search the model often narrates between searches ("Let me check the
+  // opening hours."), and that text comes back ahead of the answer. Take the object.
+  const first = text.indexOf('{');
+  const last = text.lastIndexOf('}');
+  if (first !== -1 && last > first) return text.slice(first, last + 1);
+  return text.trim();
 }
