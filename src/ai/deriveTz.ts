@@ -1,29 +1,28 @@
 import { callMessages } from './client.js';
 
-/**
- * Map a free-form location string to its IANA time zone (e.g. "Sydney" →
- * "Australia/Sydney"). Uses Haiku for cost; the answer is cached
- * per-process. Returns null if the model isn't confident or the location
- * is too vague (e.g. "the airport").
- */
-const cache = new Map<string, string | null>();
-
 interface DerivedTz {
   tz: string | null;
   end_tz: string | null;
 }
 
+// Holds both legs. It used to keep only `tz`, so asking twice for the same transit
+// location answered the second time with the destination zone missing.
+const cache = new Map<string, DerivedTz>();
+
 /**
+ * Map a free-form location string to its IANA time zone (e.g. "Sydney" →
+ * "Australia/Sydney"). Uses Haiku for cost; the answer is cached
+ * per-process. Returns null if the model isn't confident or the location
+ * is too vague (e.g. "the airport").
+ *
  * For flight items the user typically writes location as "JFK → LHR" or
  * "Sydney to Tokyo". We ask the model for both legs and return them
  * separately so the UI can show departure tz vs arrival tz.
  */
 export async function deriveTimezone(location: string, kind: string): Promise<DerivedTz> {
   const key = `${kind}::${location.toLowerCase().trim()}`;
-  if (cache.has(key)) {
-    const cached = cache.get(key)!;
-    return { tz: cached, end_tz: null };
-  }
+  const cached = cache.get(key);
+  if (cached) return { ...cached };
 
   const isTransit = kind === 'transit';
   const ask = isTransit
@@ -49,8 +48,8 @@ export async function deriveTimezone(location: string, kind: string): Promise<De
       end_tz:
         parsed.end_tz && /^[A-Za-z_]+\/[A-Za-z_/+-]+$/.test(parsed.end_tz) ? parsed.end_tz : null,
     };
-    cache.set(key, result.tz);
-    return result;
+    cache.set(key, result);
+    return { ...result };
   } catch {
     return { tz: null, end_tz: null };
   }
