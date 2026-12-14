@@ -7,7 +7,7 @@ or **docker** (closest to production, good for daily use).
 
 ## Local
 
-Requires Node 20+ and Yarn 4 (Corepack ships it: `corepack enable`).
+Requires Node 24+ and Yarn 4 (Corepack ships it: `corepack enable`).
 
 ```sh
 yarn install
