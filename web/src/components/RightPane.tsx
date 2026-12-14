@@ -218,6 +218,13 @@ function EventTab({ state }: { state: EditorState }): JSX.Element {
     if (selected) setForm(formFromItem(selected));
   }, [selectedItemId]);
 
+  // The server fills or moves an end time it derives (an activity's start + duration, a
+  // package's end-time attribute). Without this the field kept the value it had when the
+  // item was opened, so it stayed blank or stale while the timeline showed the new end.
+  useEffect(() => {
+    if (selected) setForm((p) => ({ ...p, end_time: selected.end_time ?? '' }));
+  }, [selected?.end_time]);
+
   useEffect(() => {
     if (addForDate) {
       setAddDate(addForDate);
