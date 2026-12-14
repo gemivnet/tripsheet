@@ -210,9 +210,14 @@ export function uploadsRouter(db: DB, config: Config, dataDir: string): Router {
     db.transaction(() => {
       db.prepare('DELETE FROM reference_items WHERE doc_id = ?').run(id);
       db.prepare(`UPDATE items SET source_doc_id = NULL WHERE source_doc_id = ?`).run(id);
-      db.prepare(`DELETE FROM suggestions WHERE status = 'pending' AND payload_json LIKE ?`).run(
-        `%"source_doc_id":${id}%`,
-      );
+      // json_extract, not LIKE: '%"source_doc_id":1%' also matched docs 10-19, 100-199 and
+      // so on, so deleting one doc threw away other documents' pending import cards.
+      db.prepare(
+        `DELETE FROM suggestions
+          WHERE status = 'pending'
+            AND json_valid(payload_json)
+            AND json_extract(payload_json, '$.source_doc_id') = ?`,
+      ).run(id);
       db.prepare('DELETE FROM reference_docs WHERE id = ?').run(id);
       writeAudit(db, {
         user_id: userId,

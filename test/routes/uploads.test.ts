@@ -99,4 +99,51 @@ describe('uploads', () => {
     const res = await app.client.upload('/api/uploads', form({ title: 'Nothing' }));
     expect(res.status).toBe(400);
   });
+
+  it("deleting a doc drops only that doc's pending import cards", async () => {
+    const userId = app.db.prepare<[], { id: number }>('SELECT id FROM users').get()!.id;
+    const trip = app.db
+      .prepare(
+        `INSERT INTO trips (name, start_date, end_date, created_at, updated_at)
+         VALUES ('Destination A', '2030-01-01', '2030-01-02', 'now', 'now')`,
+      )
+      .run();
+    const tripId = Number(trip.lastInsertRowid);
+    const addDoc = (n: number): number =>
+      Number(
+        app.db
+          .prepare(
+            `INSERT INTO reference_docs (id, trip_id, title, kind, source_filename, stored_filename, parse_status, uploaded_by, uploaded_at)
+             VALUES (?, ?, 'Doc', 'other', 'd.pdf', ?, 'complete', ?, 'now')`,
+          )
+          .run(n, tripId, `d${n}.pdf`, userId).lastInsertRowid,
+      );
+    const card = (docId: number, status = 'pending'): void => {
+      app.db
+        .prepare(
+          `INSERT INTO suggestions (trip_id, batch_id, kind, payload_json, rationale, status, created_at)
+           VALUES (?, 'b', 'add_item', ?, 'Imported.', ?, 'now')`,
+        )
+        .run(tripId, JSON.stringify({ title: 'x', source_doc_id: docId }), status);
+    };
+    for (const n of [1, 12, 100]) addDoc(n);
+    card(1);
+    card(1, 'accepted');
+    card(12);
+    card(100);
+
+    await app.client.json('DELETE', '/api/uploads/1');
+
+    const left = app.db
+      .prepare<
+        [],
+        { status: string; doc: number }
+      >(`SELECT status, json_extract(payload_json, '$.source_doc_id') AS doc FROM suggestions ORDER BY id`)
+      .all();
+    expect(left).toEqual([
+      { status: 'accepted', doc: 1 },
+      { status: 'pending', doc: 12 },
+      { status: 'pending', doc: 100 },
+    ]);
+  });
 });
