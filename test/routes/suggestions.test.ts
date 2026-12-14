@@ -135,3 +135,48 @@ describe('suggestions', () => {
     expect((await app.client.send('PATCH', '/api/suggestions/999', {})).status).toBe(404);
   });
 });
+
+describe('accepting a card checks its payload', () => {
+  it('maps a model kind label onto the canonical set', async () => {
+    const s = suggest('add_item', { day_date: '2030-01-11', kind: 'Dinner', title: 'Harbour' });
+    const { item: created } = await app.client.json<{ item: ItemRow }>(
+      'POST',
+      `/api/suggestions/${s.id}/accept`,
+    );
+    expect(created.kind).toBe('meal');
+  });
+
+  it.each([
+    ['no day_date', { kind: 'activity', title: 'Somewhere' }],
+    ['no kind', { day_date: '2030-01-11', title: 'Somewhere' }],
+    ['a number for a time', { day_date: '2030-01-11', kind: 'activity', start_time: 930 }],
+    ['a url that is not one', { day_date: '2030-01-11', kind: 'activity', url: 'not a url' }],
+  ])('refuses an add with %s, as JSON, and leaves the card pending', async (_, payload) => {
+    const s = suggest('add_item', payload);
+    const res = await app.client.send('POST', `/api/suggestions/${s.id}/accept`);
+    expect(res.status).toBe(422);
+    expect(await res.json()).toMatchObject({ error: 'Suggestion is not a valid item change' });
+    expect(status(s.id)).toBe('pending');
+    expect(app.db.prepare('SELECT COUNT(*) AS n FROM items').get()).toEqual({ n: 0 });
+  });
+
+  it('refuses a modify that would null a required field, and changes nothing', async () => {
+    const target = await newItem({ day_date: '2030-01-11', kind: 'note', title: 'Keep me' });
+    for (const payload of [{ title: null }, { day_date: null }, { start_time: 930 }]) {
+      const s = suggest('modify_item', payload, target.id);
+      expect((await app.client.send('POST', `/api/suggestions/${s.id}/accept`)).status).toBe(422);
+    }
+    expect(item(target.id)).toMatchObject({ title: 'Keep me', day_date: '2030-01-11' });
+  });
+
+  it('applies a valid modify, dropping keys that are not item fields', async () => {
+    const target = await newItem({ day_date: '2030-01-11', kind: 'note', title: 'Old' });
+    const s = suggest(
+      'move_item',
+      { day_date: '2030-01-12', kind: 'lunch', tags: ['x'] },
+      target.id,
+    );
+    await app.client.json('POST', `/api/suggestions/${s.id}/accept`);
+    expect(item(target.id)).toMatchObject({ day_date: '2030-01-12', kind: 'meal', title: 'Old' });
+  });
+});

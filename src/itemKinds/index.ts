@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ItemKind } from '../types.js';
+import { ITEM_KINDS, type ItemKind } from '../types.js';
 import { tzForIata } from './iataTz.js';
 import { normalizeAirlineCode, formatFlightNumber } from './airlines.js';
 
@@ -663,4 +663,37 @@ export function safeParseAttrs(kind: ItemKind, raw: unknown): Record<string, unk
     if (one.success) salvaged[key] = one.data;
   }
   return salvaged;
+}
+
+/**
+ * Map a model-written kind label ("dinner", "hotel", "flight", "Tour") onto the
+ * app's canonical set. Anything unrecognised becomes an activity. Shared by the
+ * PDF import and by accepting AI suggestion cards, which come from the same models.
+ */
+export function normalizeItemKind(raw: string): string {
+  const lower = raw.toLowerCase();
+  if ((ITEM_KINDS as readonly string[]).includes(lower)) return lower;
+  // Map common parse-time labels back onto the app's canonical set.
+  if (lower === 'lodging' || lower === 'hotel' || lower === 'stay') return 'checkin';
+  if (['flight', 'train', 'drive', 'transfer'].includes(lower)) return 'transit';
+  if (
+    [
+      'restaurant',
+      'dining',
+      'breakfast',
+      'brunch',
+      'lunch',
+      'dinner',
+      'drinks',
+      'bar',
+      'cafe',
+      'snack',
+    ].includes(lower)
+  ) {
+    return 'meal';
+  }
+  if (['tour', 'cruise', 'retreat', 'resort', 'all-inclusive', 'all_inclusive'].includes(lower)) {
+    return 'package';
+  }
+  return 'activity';
 }

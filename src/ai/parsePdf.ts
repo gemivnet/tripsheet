@@ -5,7 +5,6 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { DB } from '../db/index.js';
 import {
-  ITEM_KINDS,
   type ItemRow,
   type ReferenceDocKind,
   type ReferenceDocRow,
@@ -15,6 +14,7 @@ import { writeAudit } from '../audit.js';
 import { createTrip, createItem } from '../routes/trips.js';
 import { callMessages, hasAnthropicKey } from './client.js';
 import { addDays } from '../dates.js';
+import { normalizeItemKind } from '../itemKinds/index.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SYSTEM_PROMPT = readFileSync(join(here, '..', 'prompts', 'parse-pdf.md'), 'utf-8');
@@ -619,34 +619,6 @@ function resolveDayDate(item: ParsedItem, trip: TripRow): string {
 
 function withinRange(date: string, start: string, end: string): boolean {
   return date >= start && date <= end;
-}
-
-function normalizeItemKind(raw: string): string {
-  const lower = raw.toLowerCase();
-  if ((ITEM_KINDS as readonly string[]).includes(lower)) return lower;
-  // Map common parse-time labels back onto the app's canonical set.
-  if (lower === 'lodging' || lower === 'hotel' || lower === 'stay') return 'checkin';
-  if (['flight', 'train', 'drive', 'transfer'].includes(lower)) return 'transit';
-  if (
-    [
-      'restaurant',
-      'dining',
-      'breakfast',
-      'brunch',
-      'lunch',
-      'dinner',
-      'drinks',
-      'bar',
-      'cafe',
-      'snack',
-    ].includes(lower)
-  ) {
-    return 'meal';
-  }
-  if (['tour', 'cruise', 'retreat', 'resort', 'all-inclusive', 'all_inclusive'].includes(lower)) {
-    return 'package';
-  }
-  return 'activity';
 }
 
 /**

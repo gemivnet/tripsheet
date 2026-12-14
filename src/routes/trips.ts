@@ -47,7 +47,7 @@ const ItemFields = z.object({
   attributes: z.record(z.string(), z.unknown()).optional(),
 });
 
-const ItemBody = ItemFields.extend({
+export const ItemBody = ItemFields.extend({
   // Allowed empty so kinds with derivesTitle (flight, checkin, checkout, meal)
   // can be created without the user typing a title — applyDerivation fills it.
   // Falls back to the kind's label if derivation also produces nothing.
@@ -57,7 +57,7 @@ const ItemBody = ItemFields.extend({
 // Built from ItemFields, never ItemBody.partial(): since zod 4 a .default() still fires
 // inside .partial(), so every PATCH that left the title out (a notes edit, a drag to
 // reorder, a time zone change) came through as title '' and blanked the item.
-const ItemPatch = ItemFields.partial();
+export const ItemPatch = ItemFields.partial();
 
 type TripBodyT = z.infer<typeof TripBody>;
 type ItemBodyT = z.infer<typeof ItemBody>;

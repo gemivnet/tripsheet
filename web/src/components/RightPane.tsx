@@ -1182,7 +1182,7 @@ function AiTab({ state }: { state: EditorState }): JSX.Element {
                 suggestion={s}
                 items={state.items}
                 days={state.days}
-                onAccept={(sugg) => void acceptSuggestion(sugg)}
+                onAccept={(sugg) => void acceptSuggestion(sugg).catch(() => undefined)}
                 onModify={setModifying}
                 onReject={(id) => void rejectSuggestion(id)}
               />
@@ -1666,7 +1666,8 @@ function ModifyModal({
             Cancel
           </button>
           <button
-            onClick={() => void onSave({ ...payload, day_date: dayDate })}
+            // On failure the modal stays open with the edits (a refused accept shows a toast).
+            onClick={() => void onSave({ ...payload, day_date: dayDate }).catch(() => undefined)}
             style={{
               padding: '9px 16px',
               borderRadius: 8,

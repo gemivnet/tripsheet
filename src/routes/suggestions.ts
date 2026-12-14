@@ -4,7 +4,8 @@ import type { DB } from '../db/index.js';
 import type { ItemRow, SuggestionRow } from '../types.js';
 import { requireAuth, authed } from '../auth/middleware.js';
 import { writeAudit } from '../audit.js';
-import { createItem, updateItem } from './trips.js';
+import { createItem, ItemBody, ItemPatch, updateItem } from './trips.js';
+import { normalizeItemKind } from '../itemKinds/index.js';
 
 const SuggestionPatch = z.object({
   payload: z.record(z.string(), z.unknown()).optional(),
@@ -38,8 +39,16 @@ export function suggestionsRouter(db: DB): Router {
       res.status(409).json({ error: `Already ${s.status}` });
       return;
     }
+    const checked = checkPayload(s);
+    if (!checked.ok) {
+      // The card stays pending, so it can be edited and accepted again, or dismissed.
+      res
+        .status(422)
+        .json({ error: 'Suggestion is not a valid item change', issues: checked.issues });
+      return;
+    }
     const userId = authed(req).user.id;
-    const result = applySuggestion(db, s, userId);
+    const result = applySuggestion(db, s, userId, checked.payload);
     res.json(result);
   });
 
@@ -125,8 +134,46 @@ export interface AcceptResult {
   removed_item_id?: number;
 }
 
-export function applySuggestion(db: DB, suggestion: SuggestionRow, userId: number): AcceptResult {
-  const payload = JSON.parse(suggestion.payload_json) as Record<string, unknown>;
+type CheckedPayload =
+  | { ok: true; payload: Record<string, unknown> }
+  | { ok: false; issues: z.core.$ZodIssue[] };
+
+/**
+ * Validate a card's payload with the same schemas the item routes use. Cards are
+ * written by a model, and accepting one used to hand the raw payload to
+ * createItem/updateItem: a kind like "dinner" was stored as is, a number landed
+ * in a time column, and a missing day_date or kind was a 500. Kind labels are
+ * mapped the way the PDF import maps them before checking.
+ */
+export function checkPayload(suggestion: SuggestionRow): CheckedPayload {
+  if (
+    suggestion.kind === 'add_item' ||
+    suggestion.kind === 'modify_item' ||
+    suggestion.kind === 'move_item'
+  ) {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(suggestion.payload_json);
+    } catch {
+      raw = null;
+    }
+    if (raw && typeof raw === 'object' && typeof (raw as { kind?: unknown }).kind === 'string') {
+      raw = { ...raw, kind: normalizeItemKind((raw as { kind: string }).kind) };
+    }
+    const parsed = (suggestion.kind === 'add_item' ? ItemBody : ItemPatch).safeParse(raw);
+    return parsed.success
+      ? { ok: true, payload: parsed.data }
+      : { ok: false, issues: parsed.error.issues };
+  }
+  return { ok: true, payload: {} };
+}
+
+export function applySuggestion(
+  db: DB,
+  suggestion: SuggestionRow,
+  userId: number,
+  payload: Record<string, unknown>,
+): AcceptResult {
   const now = new Date().toISOString();
 
   const tx = db.transaction((): AcceptResult => {

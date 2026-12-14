@@ -381,7 +381,15 @@ export function TripEditorPage({
       if (overrides?.payload) {
         await api.patchSuggestion(s.id, { payload: overrides.payload });
       }
-      const r = await api.acceptSuggestion(s.id);
+      let r: Awaited<ReturnType<typeof api.acceptSuggestion>>;
+      try {
+        r = await api.acceptSuggestion(s.id);
+      } catch (e) {
+        // The server refuses a card whose change is not a valid item (422); it stays
+        // in the list, so say so instead of failing silently.
+        toast.error("Couldn't apply this suggestion. Modify it or dismiss it.");
+        throw e;
+      }
       setAiSuggestions((prev) => prev.filter((x) => x.id !== s.id));
       if (r.removed_item_id) {
         setItems((prev) => prev.filter((it) => it.id !== r.removed_item_id));
@@ -405,7 +413,7 @@ export function TripEditorPage({
         scrollToItem(returned.id);
       }
     },
-    [scrollToItem, selectedItemId, user.display_name],
+    [scrollToItem, selectedItemId, user.display_name, toast],
   );
 
   const rejectSuggestion = useCallback(async (id: number): Promise<void> => {
