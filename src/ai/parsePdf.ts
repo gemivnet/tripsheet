@@ -215,36 +215,42 @@ async function parseDoc(db: DB, doc: ReferenceDocRow, uploadDir: string): Promis
   const tripMeta = parsed.trip ?? null;
   const tripMetaJson = tripMeta ? JSON.stringify(tripMeta) : null;
 
-  // Clear stale derived state from any prior parse so reparses are
-  // idempotent. We don't delete the *items* a prior parse may have
-  // built (the user may have edited them); we only drop reference_items
-  // (pure parse output) and unbind the derived_trip pointer so the new
-  // routing branch has a clean slate.
-  db.prepare('DELETE FROM reference_items WHERE doc_id = ?').run(doc.id);
-  db.prepare(
-    `UPDATE reference_docs SET parsed_summary = ?, kind = ?, parsed_trip_json = ?, derived_trip_id = NULL, parse_status = 'complete' WHERE id = ?`,
-  ).run(parsed.summary, parsed.doc_kind, tripMetaJson, doc.id);
+  // Everything below is one transaction: a throw part-way through routing (one bad item
+  // in a 40-item itinerary) must not leave a half-built trip that a reparse then refuses
+  // to rebuild because derived_trip_id points at it. queueParse's catch marks the doc
+  // 'error' and the user can reparse from a clean slate.
+  db.transaction(() => {
+    // Clear stale derived state from any prior parse so reparses are
+    // idempotent. We don't delete the *items* a prior parse may have
+    // built (the user may have edited them); we only drop reference_items
+    // (pure parse output) and unbind the derived_trip pointer so the new
+    // routing branch has a clean slate.
+    db.prepare('DELETE FROM reference_items WHERE doc_id = ?').run(doc.id);
+    db.prepare(
+      `UPDATE reference_docs SET parsed_summary = ?, kind = ?, parsed_trip_json = ?, derived_trip_id = NULL, parse_status = 'complete' WHERE id = ?`,
+    ).run(parsed.summary, parsed.doc_kind, tripMetaJson, doc.id);
 
-  // If this doc previously built a trip and that trip still exists,
-  // skip re-building. Otherwise the routing branch is free to act.
-  if (doc.derived_trip_id != null) {
-    const stillThere = db
-      .prepare<[number], { id: number }>('SELECT id FROM trips WHERE id = ?')
-      .get(doc.derived_trip_id);
-    if (stillThere) {
-      db.prepare('UPDATE reference_docs SET derived_trip_id = ? WHERE id = ?').run(
-        doc.derived_trip_id,
-        doc.id,
-      );
-      return;
+    // If this doc previously built a trip and that trip still exists,
+    // skip re-building. Otherwise the routing branch is free to act.
+    if (doc.derived_trip_id != null) {
+      const stillThere = db
+        .prepare<[number], { id: number }>('SELECT id FROM trips WHERE id = ?')
+        .get(doc.derived_trip_id);
+      if (stillThere) {
+        db.prepare('UPDATE reference_docs SET derived_trip_id = ? WHERE id = ?').run(
+          doc.derived_trip_id,
+          doc.id,
+        );
+        return;
+      }
     }
-  }
 
-  if (trip) {
-    routeTripScopedDoc(db, doc, trip, parsed);
-  } else {
-    routeLibraryDoc(db, doc, parsed);
-  }
+    if (trip) {
+      routeTripScopedDoc(db, doc, trip, parsed);
+    } else {
+      routeLibraryDoc(db, doc, parsed);
+    }
+  })();
 }
 
 /**
@@ -352,6 +358,10 @@ function buildTripFromDoc(
         source_doc_id: doc.id,
         tz: item.tz ?? null,
         end_tz: item.end_tz ?? null,
+        // Without these the kind-specific fields the parser extracted (airline and
+        // airports, property name, check-in time, venue) were silently dropped, and with
+        // them every title, location, time and time zone derived from them.
+        attributes: item.attributes ?? {},
       },
       userId,
     );
