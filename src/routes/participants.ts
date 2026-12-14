@@ -28,6 +28,9 @@ export function participantsRouter(db: DB): Router {
 
   const getTrip = db.prepare<[number], TripRow>('SELECT * FROM trips WHERE id = ?');
   const getItem = db.prepare<[number], ItemRow>('SELECT * FROM items WHERE id = ?');
+  const getParticipant = db.prepare<[number], ParticipantRow>(
+    'SELECT * FROM participants WHERE id = ?',
+  );
 
   router.get('/trips/:tripId', (req, res) => {
     const tripId = Number(req.params.tripId);
@@ -50,38 +53,37 @@ export function participantsRouter(db: DB): Router {
     }
     const userId = authed(req).user.id;
     const now = new Date().toISOString();
-    const info = db
-      .prepare(
-        `INSERT INTO participants (trip_id, user_id, display_name, color_hue, notes, created_at)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
-        tripId,
-        parsed.data.user_id ?? null,
-        parsed.data.display_name,
-        parsed.data.color_hue ?? null,
-        parsed.data.notes ?? null,
-        now,
-      );
-    const id = Number(info.lastInsertRowid);
-    const row = db
-      .prepare<[number], ParticipantRow>('SELECT * FROM participants WHERE id = ?')
-      .get(id)!;
-    writeAudit(db, {
-      user_id: userId,
-      entity: 'trip', // participants don't have their own audit kind; logged under the trip
-      entity_id: tripId,
-      action: 'update',
-      diff: { participant_added: { id, display_name: row.display_name } },
-    });
+    const row = db.transaction((): ParticipantRow => {
+      const info = db
+        .prepare(
+          `INSERT INTO participants (trip_id, user_id, display_name, color_hue, notes, created_at)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          tripId,
+          parsed.data.user_id ?? null,
+          parsed.data.display_name,
+          parsed.data.color_hue ?? null,
+          parsed.data.notes ?? null,
+          now,
+        );
+      const id = Number(info.lastInsertRowid);
+      const inserted = getParticipant.get(id)!;
+      writeAudit(db, {
+        user_id: userId,
+        entity: 'trip', // participants don't have their own audit kind; logged under the trip
+        entity_id: tripId,
+        action: 'update',
+        diff: { participant_added: { id, display_name: inserted.display_name } },
+      });
+      return inserted;
+    })();
     res.status(201).json({ participant: row });
   });
 
   router.patch('/:id', (req, res) => {
     const id = Number(req.params.id);
-    const before = db
-      .prepare<[number], ParticipantRow>('SELECT * FROM participants WHERE id = ?')
-      .get(id);
+    const before = getParticipant.get(id);
     if (!before) {
       res.status(404).json({ error: 'Participant not found' });
       return;
@@ -91,23 +93,48 @@ export function participantsRouter(db: DB): Router {
       res.status(400).json({ error: 'Invalid patch', issues: parsed.error.issues });
       return;
     }
+    const userId = authed(req).user.id;
     const next = { ...before, ...parsed.data };
-    db.prepare(
-      'UPDATE participants SET display_name = ?, user_id = ?, color_hue = ?, notes = ? WHERE id = ?',
-    ).run(next.display_name, next.user_id, next.color_hue, next.notes, id);
+    db.transaction(() => {
+      db.prepare(
+        'UPDATE participants SET display_name = ?, user_id = ?, color_hue = ?, notes = ? WHERE id = ?',
+      ).run(next.display_name, next.user_id, next.color_hue, next.notes, id);
+      writeAudit(db, {
+        user_id: userId,
+        entity: 'trip',
+        entity_id: before.trip_id,
+        action: 'update',
+        diff: { participant_updated: { id, before, after: getParticipant.get(id) } },
+      });
+    })();
     res.json({ participant: { ...next, id } });
   });
 
   router.delete('/:id', (req, res) => {
     const id = Number(req.params.id);
-    db.prepare('DELETE FROM participants WHERE id = ?').run(id);
+    const before = getParticipant.get(id);
+    // Already gone: nothing to remove or attribute. Stays a 200 so a repeated delete is harmless.
+    if (before) {
+      const userId = authed(req).user.id;
+      db.transaction(() => {
+        db.prepare('DELETE FROM participants WHERE id = ?').run(id);
+        writeAudit(db, {
+          user_id: userId,
+          entity: 'trip',
+          entity_id: before.trip_id,
+          action: 'update',
+          diff: { participant_removed: before },
+        });
+      })();
+    }
     res.json({ ok: true });
   });
 
   // Item ↔ participant attach/detach. Replaces the full set in one call.
   router.put('/items/:itemId', (req, res) => {
     const itemId = Number(req.params.itemId);
-    if (!getItem.get(itemId)) {
+    const item = getItem.get(itemId);
+    if (!item) {
       res.status(404).json({ error: 'Item not found' });
       return;
     }
@@ -116,14 +143,44 @@ export function participantsRouter(db: DB): Router {
       res.status(400).json({ error: 'Invalid payload', issues: parsed.error.issues });
       return;
     }
+    // A repeated id used to hit the primary key and an unknown one the foreign key, both as
+    // a bare 500; one from another trip was attached silently.
+    const ids = [...new Set(parsed.data.participant_ids)];
+    const onTrip = new Set(
+      db
+        .prepare<[number], { id: number }>('SELECT id FROM participants WHERE trip_id = ?')
+        .all(item.trip_id)
+        .map((r) => r.id),
+    );
+    const foreign = ids.filter((pid) => !onTrip.has(pid));
+    if (foreign.length > 0) {
+      res
+        .status(400)
+        .json({ error: "Participants are not on this item's trip", participant_ids: foreign });
+      return;
+    }
+    const userId = authed(req).user.id;
     db.transaction(() => {
+      const before = db
+        .prepare<[number], { participant_id: number }>(
+          'SELECT participant_id FROM item_participants WHERE item_id = ? ORDER BY participant_id',
+        )
+        .all(itemId)
+        .map((r) => r.participant_id);
       db.prepare('DELETE FROM item_participants WHERE item_id = ?').run(itemId);
       const insert = db.prepare(
         'INSERT INTO item_participants (item_id, participant_id) VALUES (?, ?)',
       );
-      for (const pid of parsed.data.participant_ids) insert.run(itemId, pid);
+      for (const pid of ids) insert.run(itemId, pid);
+      writeAudit(db, {
+        user_id: userId,
+        entity: 'item',
+        entity_id: itemId,
+        action: 'update',
+        diff: { participant_ids: { before, after: ids } },
+      });
     })();
-    res.json({ ok: true, participant_ids: parsed.data.participant_ids });
+    res.json({ ok: true, participant_ids: ids });
   });
 
   router.get('/items/:itemId', (req, res) => {
