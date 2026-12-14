@@ -180,3 +180,35 @@ describe('accepting a card checks its payload', () => {
     expect(item(target.id)).toMatchObject({ day_date: '2030-01-12', kind: 'meal', title: 'Old' });
   });
 });
+
+describe('a card only touches its own trip', () => {
+  it('never edits or deletes an item on another trip', async () => {
+    const { trip: other } = await app.client.json<{ trip: TripRow }>(
+      'POST',
+      '/api/trips',
+      { name: 'Destination B', start_date: '2031-05-01', end_date: '2031-05-02' },
+      201,
+    );
+    const elsewhere = (
+      await app.client.json<{ item: ItemRow }>(
+        'POST',
+        `/api/trips/${other.id}/items`,
+        { day_date: '2031-05-01', kind: 'note', title: 'Not yours' },
+        201,
+      )
+    ).item;
+    const modify = suggest('modify_item', { title: 'Hijacked' }, elsewhere.id);
+    const remove = suggest('remove_item', {}, elsewhere.id);
+    const a = await app.client.json<{ item?: ItemRow }>(
+      'POST',
+      `/api/suggestions/${modify.id}/accept`,
+    );
+    const b = await app.client.json<{ removed_item_id?: number }>(
+      'POST',
+      `/api/suggestions/${remove.id}/accept`,
+    );
+    expect(a.item).toBeUndefined();
+    expect(b.removed_item_id).toBeUndefined();
+    expect(item(elsewhere.id)).toMatchObject({ title: 'Not yours', trip_id: other.id });
+  });
+});

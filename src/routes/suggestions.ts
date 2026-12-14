@@ -176,6 +176,13 @@ export function applySuggestion(
 ): AcceptResult {
   const now = new Date().toISOString();
 
+  // The target id comes from the model. Only ever touch an item on the card's own
+  // trip: a wrong id used to edit or delete an item on another trip.
+  const targetOnTrip = (itemId: number): ItemRow | undefined =>
+    db
+      .prepare<[number, number], ItemRow>('SELECT * FROM items WHERE id = ? AND trip_id = ?')
+      .get(itemId, suggestion.trip_id);
+
   const tx = db.transaction((): AcceptResult => {
     let newItem: ItemRow | undefined;
     let removedId: number | undefined;
@@ -195,9 +202,7 @@ export function applySuggestion(
         // The distinction is semantic (modify = field edit, move = reschedule)
         // and is preserved only in the audit log + UI rendering.
         if (!suggestion.target_item_id) break;
-        const before = db
-          .prepare<[number], ItemRow>('SELECT * FROM items WHERE id = ?')
-          .get(suggestion.target_item_id);
+        const before = targetOnTrip(suggestion.target_item_id);
         if (before) {
           newItem = updateItem(db, suggestion.target_item_id, payload, userId, before);
         }
@@ -205,9 +210,7 @@ export function applySuggestion(
       }
       case 'remove_item': {
         if (!suggestion.target_item_id) break;
-        const before = db
-          .prepare<[number], ItemRow>('SELECT * FROM items WHERE id = ?')
-          .get(suggestion.target_item_id);
+        const before = targetOnTrip(suggestion.target_item_id);
         if (before) {
           db.prepare('DELETE FROM items WHERE id = ?').run(suggestion.target_item_id);
           writeAudit(db, {
