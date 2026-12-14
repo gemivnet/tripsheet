@@ -2,7 +2,7 @@ import { Router, type RequestHandler } from 'express';
 import multer from 'multer';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, rmSync } from 'node:fs';
-import { extname, join, resolve } from 'node:path';
+import { extname, join, resolve, sep } from 'node:path';
 import { z } from 'zod';
 import type { DB } from '../db/index.js';
 import type { Config } from '../config.js';
@@ -65,6 +65,18 @@ export function uploadsRouter(db: DB, config: Config, dataDir: string): Router {
       }
       next(err);
     });
+  };
+
+  /**
+   * Delete a file multer just stored. `req.file` comes off the request, so the path is
+   * rebuilt inside the upload directory and anything that would land outside it is left
+   * alone rather than trusted.
+   */
+  const removeStored = (filename: string): void => {
+    const root = resolve(uploadDir);
+    const target = resolve(root, filename);
+    if (!target.startsWith(root + sep)) return;
+    rmSync(target, { force: true });
   };
 
   const router = Router();
@@ -152,7 +164,7 @@ export function uploadsRouter(db: DB, config: Config, dataDir: string): Router {
     if (!parsed.success) {
       // multer has already written the file. Left there, the boot scan would find an
       // untracked PDF on the next restart and import it into the library after all.
-      rmSync(req.file.path, { force: true });
+      removeStored(req.file.filename);
       res.status(400).json({ error: 'Invalid upload metadata', issues: parsed.error.issues });
       return;
     }
