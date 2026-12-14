@@ -24,6 +24,32 @@ function setup() {
 }
 
 describe('backfillItemDerivations', () => {
+  it('repairs flight numbers the old carrier split stored, and their titles', () => {
+    const { db, add, row } = setup();
+    const flight = add({ day_date: '2030-01-10', kind: 'transit', attributes: {} });
+    const train = add({ day_date: '2030-01-11', kind: 'transit', attributes: {} });
+    // What the old normalizeAttrs wrote for "AA2364" and for a rail operator.
+    const stored = (id: number, attrs: object, title: string) =>
+      db
+        .prepare('UPDATE items SET attributes_json = ?, title = ? WHERE id = ?')
+        .run(JSON.stringify(attrs), title, id);
+    stored(flight.id, { airline: 'AA2', flight_number: '2364' }, 'AA2 2364');
+    stored(
+      train.id,
+      { transit_mode: 'train', airline: 'Rail Co', flight_number: 'Rail Co 171' },
+      'Rail Co Rail Co 171',
+    );
+
+    backfillItemDerivations(db);
+
+    expect(row(flight.id).title).toBe('AA 2364');
+    expect(JSON.parse(row(flight.id).attributes_json)).toEqual({
+      airline: 'AA',
+      flight_number: '2364',
+    });
+    expect(row(train.id).title).toBe('Rail Co 171');
+  });
+
   it('keeps the stored start time of a time-owning item whose attributes carry none', () => {
     // An AI suggestion or a PDF import can set only the top-level time on a kind whose
     // form normally owns it (check-in, transit). createItem keeps that time.

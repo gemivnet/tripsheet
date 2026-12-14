@@ -135,6 +135,32 @@ const FlightAttrs = z
   })
   .partial();
 
+/**
+ * Undo what an earlier normalizeAttrs stored, so the boot backfill repairs old
+ * items ("retroactive by default"). Each pattern is one the old code produced
+ * and a person would not type into the airline field:
+ * - the operator repeated in the number: airline "Some Air", number "Some Air 12";
+ * - a carrier read from the first three characters: "AA2364" stored as airline
+ *   "AA2" + "2364", a bare "2364" as airline "236" + "2364".
+ */
+function repairFlightNumber(a: { airline?: string; flight_number?: string }): void {
+  dropOperatorPrefix(a);
+  const { airline, flight_number: num } = a;
+  if (!airline || !num || !/^\d+$/.test(num)) return;
+  if (/^[A-Z]{2}\d$/i.test(airline) && num.startsWith(airline[2])) {
+    a.airline = airline.slice(0, 2).toUpperCase();
+  } else if (/^\d{1,3}$/.test(airline) && num.startsWith(airline)) {
+    delete a.airline;
+  }
+}
+
+function dropOperatorPrefix(a: { airline?: string; flight_number?: string }): void {
+  const operator = a.airline?.trim();
+  if (operator && a.flight_number?.startsWith(`${operator} `)) {
+    a.flight_number = a.flight_number.slice(operator.length + 1).trim();
+  }
+}
+
 const flight: ItemKindDef = {
   kind: 'transit',
   subtype: 'flight',
@@ -198,22 +224,26 @@ const flight: ItemKindDef = {
   attrs: FlightAttrs,
   normalizeAttrs(attrs) {
     const a = { ...attrs } as z.infer<typeof FlightAttrs>;
-    // Fold airline (free text) → IATA code, and reformat flight_number
-    // as "XX 1234" so timeline display is uniform regardless of how the
-    // user typed it. Idempotent.
-    const code = normalizeAirlineCode(a.airline ?? null);
-    if (code) a.airline = code;
-    const formatted = formatFlightNumber(a.airline ?? null, a.flight_number ?? null);
-    if (formatted) {
-      // formatFlightNumber returns "XX 1234" — split off the prefix when
-      // it matches the (now-normalized) airline so we don't double-store.
-      const m = /^([A-Z0-9]{2,3})\s+(\d+)$/i.exec(formatted);
+    // Airline codes and "XX 1234" numbers are flight things. On a train or a
+    // drive the operator is free text ("Delta" there is not DL).
+    if ((a.transit_mode ?? 'flight') === 'flight') {
+      repairFlightNumber(a);
+      // Fold airline (free text) → IATA code, and split flight_number into
+      // carrier + digits so display is uniform however the user typed it.
+      const code = normalizeAirlineCode(a.airline ?? null);
+      if (code) a.airline = code;
+      const formatted = formatFlightNumber(a.airline ?? null, a.flight_number ?? null);
+      // Only a "XX 1234" result is split back into the two fields. Anything else
+      // (an operator name that is not a code) leaves the number as typed: storing
+      // the formatted "Some Airline 12" doubled the name in every display.
+      const m = formatted ? /^([A-Z0-9]{2,3})\s+(\d+)$/i.exec(formatted) : null;
       if (m) {
         a.airline = a.airline ?? m[1];
         a.flight_number = m[2];
-      } else {
-        a.flight_number = formatted;
       }
+    } else {
+      // Same doubling for trains and drives ("Rail Co" + "Rail Co 171").
+      dropOperatorPrefix(a);
     }
     // Uppercase IATA airport codes.
     if (a.departure_airport) a.departure_airport = a.departure_airport.toUpperCase();

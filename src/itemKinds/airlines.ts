@@ -404,11 +404,14 @@ export function formatFlightNumber(
   // (so "AA2364" → "2364", not "" + leftover).
   const digitMatch = /(\d{1,5})\s*$/.exec(raw);
   const digits = digitMatch ? digitMatch[1] : raw.replace(/\D+/g, '');
-  // If the user typed letters at the start ("AA2364"), use those when
-  // no airline is set explicitly.
-  const prefixMatch = /^([A-Za-z0-9]{1,3})/.exec(raw);
+  // If the user typed a carrier designator at the start ("AA2364", "U2 123",
+  // "BAW 12"), use it when no airline is set explicitly. Only a whole
+  // designator-plus-number counts: grabbing any first 1-3 characters read
+  // "AA2364" as carrier "AA2", a bare "2364" as carrier "236", "Flight 12" as "Fli".
+  const prefixMatch = /^([A-Za-z]{2}|[A-Za-z]\d|\d[A-Za-z]|[A-Za-z]{3})[\s-]*\d{1,5}$/.exec(raw);
   const code =
-    normalizeAirlineCode(airline) ?? (prefixMatch ? normalizeAirlineCode(prefixMatch[1]) : null);
+    normalizeAirlineCode(airline) ??
+    (prefixMatch ? normalizeAirlineCode(prefixMatch[1].toUpperCase()) : null);
   if (code && digits) return `${code} ${digits}`;
   if (digits) return digits;
   return raw;
