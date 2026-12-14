@@ -1,0 +1,145 @@
+import { describe, it, expect, jest, afterEach } from '@jest/globals';
+import type { Config } from '../../src/config.js';
+import type { SuggestionRow } from '../../src/types.js';
+
+// Each test sets the text blocks the "model" answers with.
+let blocks: { type: string; text?: string; citations?: unknown[] }[] = [];
+const requests: Record<string, unknown>[] = [];
+jest.unstable_mockModule('../../src/ai/client.js', () => ({
+  hasAnthropicKey: () => false,
+  callMessages: (_caller: string, body: Record<string, unknown>) => {
+    requests.push(body);
+    return Promise.resolve({ stop_reason: 'end_turn', content: blocks });
+  },
+}));
+
+const { closeDb } = await import('../../src/db/index.js');
+const { createItem, createTrip } = await import('../../src/routes/trips.js');
+const { runSuggest } = await import('../../src/ai/suggest.js');
+const { runChat } = await import('../../src/ai/chat.js');
+const { freshDb } = await import('../helpers/db.js');
+
+const CONFIG: Config = {
+  port: 0,
+  allowed_emails: ['test@example.com'],
+  trust_proxy: 0,
+  ai: { model: 'test-model', thinking_budget_tokens: 0, max_suggestions: 3, max_web_searches: 2 },
+  uploads: { max_bytes: 1024 },
+};
+
+afterEach(() => {
+  closeDb();
+  requests.length = 0;
+});
+
+function setup() {
+  const { db, userId } = freshDb();
+  const trip = createTrip(
+    db,
+    { name: 'Destination A', start_date: '2030-01-10', end_date: '2030-01-12' },
+    userId,
+  );
+  createItem(
+    db,
+    trip.id,
+    {
+      day_date: '2030-01-10',
+      kind: 'activity',
+      title: 'Walk the old quarter',
+      start_time: '23:00',
+      end_time: '01:00',
+    },
+    userId,
+  );
+  return { db, trip };
+}
+
+/** Split `text` into text blocks the way a cited web-search answer arrives. */
+function splitAt(text: string, ...cuts: string[]): typeof blocks {
+  const out: typeof blocks = [];
+  let rest = text;
+  for (const cut of cuts) {
+    const at = rest.indexOf(cut);
+    out.push({ type: 'text', text: rest.slice(0, at) });
+    out.push({ type: 'web_search_tool_result' });
+    rest = rest.slice(at);
+  }
+  out.push({ type: 'text', text: rest, citations: [{ url: 'https://example.com' }] });
+  return out;
+}
+
+describe('runSuggest', () => {
+  it('parses an answer split into cited text blocks mid-string', async () => {
+    const { db, trip } = setup();
+    const answer = JSON.stringify({
+      suggestions: [
+        {
+          kind: 'add_item',
+          payload: { day_date: '2030-01-11', kind: 'option', title: 'Botanical garden' },
+          rationale: 'Open late on weekdays, per the official site.',
+          citations: [{ url: 'https://example.com', title: 'Hours' }],
+        },
+        { kind: 'note', payload: { body: 'Bring cash.' }, rationale: 'Small vendors.' },
+      ],
+    });
+    blocks = splitAt(answer, 'per the official', 'Bring cash');
+
+    const rows: SuggestionRow[] = await runSuggest(db, CONFIG, trip.id);
+
+    expect(rows.map((r) => r.kind)).toEqual(['add_item', 'note']);
+    expect(rows[0].rationale).toBe('Open late on weekdays, per the official site.');
+    expect(new Set(rows.map((r) => r.batch_id)).size).toBe(1);
+    expect(JSON.parse(rows[1].citations_json)).toEqual([]);
+  });
+
+  it('tolerates a fenced answer, and sends the trip and busy windows', async () => {
+    const { db, trip } = setup();
+    blocks = [{ type: 'text', text: '```json\n{"suggestions":[]}\n```' }];
+    expect(await runSuggest(db, CONFIG, trip.id)).toEqual([]);
+
+    const body = requests[0];
+    expect(body).toMatchObject({ model: 'test-model', max_tokens: 8192 });
+    expect(body).not.toHaveProperty('thinking');
+    expect(body.tools).toEqual([{ type: 'web_search_20250305', name: 'web_search', max_uses: 2 }]);
+    const prompt = (body.messages as { content: string }[])[0].content;
+    expect(prompt).toContain('Dates: 2030-01-10 → 2030-01-12');
+    // The 23:00-01:00 item wraps past midnight into the next day.
+    expect(prompt).toContain('2030-01-10 23:00 → 2030-01-11 01:00');
+  });
+
+  it('fails loudly on an unknown trip', async () => {
+    const { db } = setup();
+    await expect(runSuggest(db, CONFIG, 999)).rejects.toThrow('Trip 999 not found');
+  });
+});
+
+describe('runChat', () => {
+  it('strips the suggestions block from the reply and stores its cards', async () => {
+    const { db, trip } = setup();
+    const cards = JSON.stringify([
+      {
+        kind: 'move_item',
+        target_item_id: 1,
+        payload: { day_date: '2030-01-11' },
+        rationale: 'Quieter on the second day, per a local guide.',
+      },
+    ]);
+    blocks = splitAt(
+      `Here is one idea.\n<suggestions>${cards}</suggestions>\nAnything else?`,
+      'per a local',
+    );
+
+    const res = await runChat(db, CONFIG, trip.id, [{ role: 'user', content: 'Ideas?' }]);
+
+    expect(res.reply).toBe('Here is one idea.\n\nAnything else?');
+    expect(res.suggestions).toHaveLength(1);
+    expect(res.suggestions[0]).toMatchObject({ kind: 'move_item', target_item_id: 1 });
+  });
+
+  it('replies without cards when the block is malformed', async () => {
+    const { db, trip } = setup();
+    blocks = [{ type: 'text', text: 'Hmm. <suggestions>[{"kind":"teleport"}]</suggestions>' }];
+    const res = await runChat(db, CONFIG, trip.id, [{ role: 'user', content: 'Ideas?' }]);
+    expect(res).toEqual({ reply: 'Hmm.', suggestions: [] });
+  });
+});

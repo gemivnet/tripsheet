@@ -268,10 +268,13 @@ function extractText(response: unknown): string {
   // (extended-thinking blocks and tool-use blocks are also present).
   const r = response as { content?: { type: string; text?: string }[] };
   const blocks = r.content ?? [];
+  // No separator: with web search the API splits one answer into several text blocks at
+  // citation boundaries, often mid-sentence. Joining them with '\n' put a raw newline
+  // inside whatever JSON string a cited passage fell in, and JSON.parse then failed.
   return blocks
     .filter((b) => b.type === 'text' && typeof b.text === 'string')
     .map((b) => b.text!)
-    .join('\n');
+    .join('');
 }
 
 function extractJson(text: string): string {

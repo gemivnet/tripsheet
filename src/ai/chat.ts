@@ -203,10 +203,13 @@ function buildContext(
 
 function extractText(response: unknown): string {
   const r = response as { content?: { type: string; text?: string }[] };
+  // No separator: with web search the API splits one answer into several text blocks at
+  // citation boundaries, often mid-sentence. Joining them with '\n' put a raw newline
+  // inside whatever JSON string a cited passage fell in, and JSON.parse then failed.
   return (r.content ?? [])
     .filter((b) => b.type === 'text' && typeof b.text === 'string')
     .map((b) => b.text!)
-    .join('\n');
+    .join('');
 }
 
 function splitSuggestions(raw: string): {
