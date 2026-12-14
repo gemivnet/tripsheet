@@ -183,13 +183,8 @@ export function tripsRouter(db: DB, uploadDir?: string): Router {
           printBackground: true,
           margin: { top: '0', right: '0', bottom: '0', left: '0' },
         });
-        const safeName = trip.name
-          .replace(/[^\w\s-]/g, '')
-          .trim()
-          .replace(/\s+/g, '-')
-          .slice(0, 60);
         res.setHeader('Content-Type', 'application/pdf');
-        res.setHeader('Content-Disposition', `attachment; filename="${safeName}.pdf"`);
+        res.setHeader('Content-Disposition', pdfDisposition(trip.name));
         res.send(pdf);
       } catch (err) {
         console.error('[PDF export]', err);
@@ -562,6 +557,35 @@ function applyDerivation(body: ItemBodyT): ItemBodyT {
     // Migrate confirmation stored in attrs (old schema) to the base column.
     confirmation: body.confirmation ?? derived.confirmation ?? null,
   };
+}
+
+/**
+ * Content-Disposition for a trip's PDF. The plain `filename` is ASCII only, so a
+ * name with no ASCII letters at all (a trip named in Japanese, say) used to come
+ * out as ".pdf", a hidden file on macOS and Linux. It now falls back to "trip",
+ * and `filename*` carries the real name for browsers that read it (all current ones).
+ */
+export function pdfDisposition(tripName: string): string {
+  const ascii =
+    tripName
+      .replace(/[^\w\s-]/g, '')
+      .trim()
+      .replace(/\s+/g, '-')
+      .slice(0, 60) || 'trip';
+  // Drop what no filename can hold on Windows, plus control characters. Cut by code
+  // point, not UTF-16 unit: half an emoji makes encodeURIComponent throw.
+  const full =
+    Array.from(
+      // eslint-disable-next-line no-control-regex
+      tripName.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '').trim(),
+    )
+      .slice(0, 120)
+      .join('') || ascii;
+  const encoded = encodeURIComponent(`${full}.pdf`).replace(
+    /['()*]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  return `attachment; filename="${ascii}.pdf"; filename*=UTF-8''${encoded}`;
 }
 
 export function createItem(db: DB, tripId: number, body: ItemBodyT, userId: number): ItemRow {

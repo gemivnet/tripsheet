@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from '@jest/globals';
 import type { AuditLogRow, ItemRow, TripRow } from '../../src/types.js';
 import { startApp } from '../helpers/http.js';
+import { pdfDisposition } from '../../src/routes/trips.js';
 
 type TestApp = Awaited<ReturnType<typeof startApp>>;
 type ItemOut = ItemRow & { participant_ids: number[]; created_by_name: string | null };
@@ -277,5 +278,25 @@ describe('POST /api/trips/:id/reimport', () => {
     expect((await app.client.send('POST', '/api/trips/999/reimport', { doc_id: 1 })).status).toBe(
       404,
     );
+  });
+});
+
+describe('pdfDisposition', () => {
+  it('keeps an ASCII name as is', () => {
+    expect(pdfDisposition('Destination A 2030')).toBe(
+      `attachment; filename="Destination-A-2030.pdf"; filename*=UTF-8''Destination%20A%202030.pdf`,
+    );
+  });
+
+  it('never yields a bare ".pdf" for a name with no ASCII letters', () => {
+    const header = pdfDisposition('東京');
+    expect(header).toContain('filename="trip.pdf"');
+    expect(header).toContain(`filename*=UTF-8''${encodeURIComponent('東京.pdf')}`);
+  });
+
+  it('strips characters no filename can hold and survives a cut through an emoji', () => {
+    expect(pdfDisposition('A/B: "C"?')).toContain(`filename*=UTF-8''AB%20C.pdf`);
+    expect(() => pdfDisposition('x'.repeat(119) + '😀😀')).not.toThrow();
+    expect(pdfDisposition(`It's (fun)`)).toContain(`filename*=UTF-8''It%27s%20%28fun%29.pdf`);
   });
 });
