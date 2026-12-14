@@ -125,6 +125,27 @@ export function TripEditorPage({
 
   const days = useMemo(() => (trip ? buildDays(trip, items) : []), [trip, items]);
 
+  // Narrow the timeline to one person. An item with no attendees is for everyone, so it
+  // stays. A filter on someone since removed from the trip falls back to everyone.
+  const [participantFilter, setParticipantFilter] = useState<number | null>(null);
+  const activeFilter = participants.some((p) => p.id === participantFilter)
+    ? participantFilter
+    : null;
+  const timelineItems = useMemo(
+    () =>
+      activeFilter == null
+        ? items
+        : items.filter((it) => {
+            const ids = it.participant_ids ?? [];
+            return ids.length === 0 || ids.includes(activeFilter);
+          }),
+    [items, activeFilter],
+  );
+  const timelineDays = useMemo(
+    () => (activeFilter == null ? days : trip ? buildDays(trip, timelineItems) : []),
+    [activeFilter, days, trip, timelineItems],
+  );
+
   const selectItem = useCallback((id: number | null): void => {
     setSelectedItemId(id);
     if (id != null) {
@@ -453,6 +474,8 @@ export function TripEditorPage({
     participants,
     refreshParticipants,
     setItemParticipants,
+    participantFilter: activeFilter,
+    setParticipantFilter,
     selectedItemId,
     selectItem,
     scrollTargetId,
@@ -590,6 +613,8 @@ export function TripEditorPage({
           tripId={tripId}
           participants={participants}
           onChanged={() => void refreshParticipants()}
+          filter={activeFilter}
+          onFilter={setParticipantFilter}
         />
 
         <div style={{ display: 'flex', gap: 7 }}>
@@ -661,7 +686,11 @@ export function TripEditorPage({
 
       <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
         <div style={{ flex: '0 0 56%', borderRight: '1px solid var(--border)', minHeight: 0 }}>
-          <Timeline state={state} />
+          <Timeline
+            state={
+              activeFilter == null ? state : { ...state, items: timelineItems, days: timelineDays }
+            }
+          />
         </div>
         <div style={{ flex: 1, minHeight: 0, background: 'var(--surface)' }}>
           <RightPane state={state} />

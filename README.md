@@ -11,6 +11,7 @@ Designed to run on your home network in a single Docker container. Two logins sh
 - **Per-trip editor** — trips, days, and items (reservations, check-in / check-out anchors, activities, options, notes, transit). Drag-reorder items within a day, move items between days.
 - **AI research panel** — gather the trip context, upload past itineraries and journals, click *Research & suggest*. Claude runs with live web search and extended thinking, emits N atomic suggestions, each with a rationale and citations. Swipe accept / reject per card.
 - **Reference library** — upload past-itinerary PDFs and travel journals; Claude parses them into structured records that feed future suggestion runs.
+- **Participants** — list who is on the trip, mark who attends each item (no one marked means everyone), and narrow the timeline to one person's items from their chip in the header.
 - **Multi-user, shared workspace** — both logins see the same trips. Every mutation is attributed in an activity feed. Per-item comments let you debate a pick without clobbering it.
 
 ## Quick start

@@ -24,6 +24,9 @@ export interface EditorState {
   participants: Participant[];
   refreshParticipants: () => Promise<void>;
   setItemParticipants: (itemId: number, participantIds: number[]) => Promise<void>;
+  /** The participant the timeline is narrowed to, or null for everyone. */
+  participantFilter: number | null;
+  setParticipantFilter: (participantId: number | null) => void;
   refreshDocs: () => Promise<void>;
   /** Re-fetch the whole trip (trip + items + participants) — used after
    *  bulk operations like PDF reimport that touch many items at once. */

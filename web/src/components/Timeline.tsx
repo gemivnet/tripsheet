@@ -5,8 +5,10 @@ import type { EditorState } from './editor-state.js';
 import { useToast } from './Toast.js';
 
 export function Timeline({ state }: { state: EditorState }): JSX.Element {
-  const { days, scrollTargetId, addDay } = state;
+  const { days, scrollTargetId, addDay, participants, participantFilter, setParticipantFilter } =
+    state;
   const containerRef = useRef<HTMLDivElement>(null);
+  const filteredTo = participants.find((p) => p.id === participantFilter) ?? null;
 
   useEffect(() => {
     if (!scrollTargetId || !containerRef.current) return;
@@ -27,6 +29,42 @@ export function Timeline({ state }: { state: EditorState }): JSX.Element {
         position: 'relative',
       }}
     >
+      {filteredTo && (
+        <div
+          role="status"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            marginBottom: 14,
+            padding: '8px 12px',
+            borderRadius: 8,
+            border: `1.5px solid oklch(58% 0.14 ${filteredTo.color_hue ?? 200})`,
+            background: `oklch(97% 0.03 ${filteredTo.color_hue ?? 200})`,
+            fontSize: 12.5,
+            color: 'var(--text)',
+          }}
+        >
+          <span style={{ flex: 1 }}>
+            Showing {filteredTo.display_name}&apos;s items and the ones for everyone.
+          </span>
+          <button
+            onClick={() => setParticipantFilter(null)}
+            style={{
+              padding: '4px 10px',
+              borderRadius: 6,
+              border: '1.5px solid var(--border)',
+              background: 'var(--surface)',
+              color: 'var(--text)',
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            Show everyone
+          </button>
+        </div>
+      )}
       {days.map((d, i) => (
         <DaySection key={d.date} day={d} dayIndex={i} state={state} />
       ))}
@@ -93,6 +131,12 @@ function DaySection({
     const itemId = Number(e.dataTransfer.getData('itemId'));
     const fromDate = e.dataTransfer.getData('fromDate');
     setDragState({ draggingId: null, overId: null });
+    // Positions are counted among the items on screen; with some hidden they would land
+    // the item in the wrong place on the full day.
+    if (state.participantFilter != null) {
+      toast.error('Show everyone to reorder or move items.');
+      return;
+    }
     // Arrival shadows are display-only; don't include them in reorder math.
     const realItems = day.items.filter((it) => !it._arrivalShadow && !it._checkInOpen);
     if (fromDate === day.date) {

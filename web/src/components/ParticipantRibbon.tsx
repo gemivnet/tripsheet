@@ -11,10 +11,15 @@ export function ParticipantRibbon({
   tripId,
   participants,
   onChanged,
+  filter,
+  onFilter,
 }: {
   tripId: number;
   participants: Participant[];
   onChanged: () => void;
+  /** The participant the timeline is narrowed to, or null for everyone. */
+  filter: number | null;
+  onFilter: (participantId: number | null) => void;
 }): JSX.Element {
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
@@ -38,8 +43,15 @@ export function ParticipantRibbon({
         <button
           key={p.id}
           onClick={() => setEditing(p)}
-          title={p.display_name}
-          style={chipStyle(p.color_hue)}
+          title={
+            filter === p.id ? `${p.display_name} (timeline shows only their items)` : p.display_name
+          }
+          style={{
+            ...chipStyle(p.color_hue),
+            ...(filter === p.id && {
+              boxShadow: `0 0 0 2px var(--bg), 0 0 0 4px oklch(58% 0.14 ${p.color_hue ?? 200})`,
+            }),
+          }}
         >
           {initials(p.display_name)}
         </button>
@@ -91,6 +103,11 @@ export function ParticipantRibbon({
       {editing && (
         <ParticipantEditPopover
           participant={editing}
+          filtered={filter === editing.id}
+          onFilter={(on) => {
+            onFilter(on ? editing.id : null);
+            setEditing(null);
+          }}
           onClose={() => setEditing(null)}
           onChanged={() => {
             onChanged();
@@ -104,10 +121,15 @@ export function ParticipantRibbon({
 
 function ParticipantEditPopover({
   participant,
+  filtered,
+  onFilter,
   onClose,
   onChanged,
 }: {
   participant: Participant;
+  /** Whether the timeline is currently narrowed to this participant. */
+  filtered: boolean;
+  onFilter: (on: boolean) => void;
   onClose: () => void;
   onChanged: () => void;
 }): JSX.Element {
@@ -173,6 +195,11 @@ function ParticipantEditPopover({
           <div style={chipStyle(hue)}>{initials(name)}</div>
           <span style={{ color: 'var(--text-muted)' }}>preview</span>
         </div>
+        <button onClick={() => onFilter(!filtered)} style={secondaryBtn}>
+          {filtered
+            ? 'Show everyone on the timeline'
+            : `Show only ${participant.display_name}'s items`}
+        </button>
         <div style={{ display: 'flex', gap: 6 }}>
           <button onClick={() => void save()} style={primaryBtn}>
             Save
