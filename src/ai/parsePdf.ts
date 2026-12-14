@@ -83,6 +83,25 @@ type ParsedItem = z.infer<typeof ParsedSchema>['items'][number];
  * the trip. When the doc is library-wide, the parse stores
  * `reference_items` used as context for future AI runs.
  */
+/**
+ * PDF text gives any string as a link ("www.hotel.com", "see website"). Accepting a card
+ * validates url as a full URL (ItemBody), so make it one or drop it.
+ */
+export function cleanUrl(raw: string | null | undefined): string | null {
+  const v = (raw ?? '').trim();
+  if (!v || v.length > 1000 || /\s/.test(v)) return null;
+  const hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(v);
+  const looksLikeHost = /^[^\s/]+\.[a-z]{2,}(\/|$|\?|#)/i.test(v);
+  if (!hasScheme && !looksLikeHost) return null;
+  const candidate = hasScheme ? v : `https://${v}`;
+  try {
+    const u = new URL(candidate);
+    return u.protocol === 'http:' || u.protocol === 'https:' ? candidate : null;
+  } catch {
+    return null;
+  }
+}
+
 export function queueParse(db: DB, doc: ReferenceDocRow, uploadDir: string): void {
   if (!hasAnthropicKey()) return;
 
@@ -350,7 +369,7 @@ function buildTripFromDoc(
         start_time: item.start_time ?? null,
         end_time: item.end_time ?? null,
         location: item.location ?? null,
-        url: item.url ?? null,
+        url: cleanUrl(item.url),
         confirmation: item.confirmation ?? null,
         hours: item.hours ?? null,
         cost: item.cost ?? null,
@@ -452,7 +471,7 @@ function attachDocToItem(
   const before = { ...item };
   const next = {
     confirmation: item.confirmation ?? parsedItem.confirmation ?? null,
-    url: item.url ?? parsedItem.url ?? null,
+    url: item.url ?? cleanUrl(parsedItem.url),
     notes: item.notes ?? parsedItem.notes ?? null,
     source_doc_id: doc.id,
   };
@@ -502,7 +521,7 @@ function emitTripImportSuggestions(
       start_time: item.start_time ?? null,
       end_time: item.end_time ?? null,
       location: item.location ?? null,
-      url: item.url ?? null,
+      url: cleanUrl(item.url),
       confirmation: item.confirmation ?? null,
       hours: item.hours ?? null,
       cost: item.cost ?? null,
@@ -582,7 +601,7 @@ export async function reimportTrip(
             start_time: item.start_time ?? null,
             end_time: item.end_time ?? null,
             location: item.location ?? null,
-            url: item.url ?? null,
+            url: cleanUrl(item.url),
             confirmation: item.confirmation ?? null,
             hours: item.hours ?? null,
             cost: item.cost ?? null,

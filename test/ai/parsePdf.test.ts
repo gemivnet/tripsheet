@@ -296,3 +296,17 @@ describe('reimportTrip', () => {
     });
   });
 });
+
+describe('cleanUrl (H-2124)', () => {
+  it('turns a bare domain into a full URL and drops junk', async () => {
+    const { cleanUrl } = await import('../../src/ai/parsePdf.js');
+    const { z } = await import('zod');
+    expect(cleanUrl('www.hotel.com')).toBe('https://www.hotel.com');
+    expect(cleanUrl('https://a.example/x')).toBe('https://a.example/x');
+    expect(cleanUrl('see website')).toBeNull();
+    expect(cleanUrl('x'.repeat(1001))).toBeNull();
+    expect(cleanUrl('javascript://x')).toBeNull();
+    expect(cleanUrl(null)).toBeNull();
+    expect(z.url().safeParse(cleanUrl('www.hotel.com')).success).toBe(true);
+  });
+});
