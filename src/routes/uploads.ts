@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import multer from 'multer';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, rmSync } from 'node:fs';
@@ -16,6 +16,14 @@ const UploadMeta = z.object({
   trip_id: z.coerce.number().int().positive().nullable().optional(),
 });
 
+/** A file that is not a PDF, refused by the upload filter. */
+class NotPdfError extends Error {
+  constructor() {
+    super('Only PDF uploads are accepted');
+    this.name = 'NotPdfError';
+  }
+}
+
 export function uploadsRouter(db: DB, config: Config, dataDir: string): Router {
   const uploadDir = join(dataDir, 'uploads');
   mkdirSync(uploadDir, { recursive: true });
@@ -32,12 +40,32 @@ export function uploadsRouter(db: DB, config: Config, dataDir: string): Router {
     limits: { fileSize: config.uploads.max_bytes },
     fileFilter: (_req, file, cb) => {
       if (file.mimetype !== 'application/pdf') {
-        cb(new Error('Only PDF uploads are accepted'));
+        cb(new NotPdfError());
         return;
       }
       cb(null, true);
     },
   });
+
+  /**
+   * multer reports a rejected or oversized file by passing an error to next(), which
+   * Express turned into a bare 500 page that the upload dialog then showed as raw HTML.
+   * Answer those two with JSON and a status that says what went wrong.
+   */
+  const receiveFile: RequestHandler = (req, res, next) => {
+    upload.single('file')(req, res, (err: unknown) => {
+      if (err instanceof NotPdfError) {
+        res.status(415).json({ error: err.message });
+        return;
+      }
+      if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
+        const mb = Math.floor(config.uploads.max_bytes / (1024 * 1024));
+        res.status(413).json({ error: `PDF is larger than the ${mb} MB upload limit` });
+        return;
+      }
+      next(err);
+    });
+  };
 
   const router = Router();
   router.use(requireAuth(db));
@@ -115,13 +143,16 @@ export function uploadsRouter(db: DB, config: Config, dataDir: string): Router {
     res.json({ doc, items });
   });
 
-  router.post('/', upload.single('file'), (req, res) => {
+  router.post('/', receiveFile, (req, res) => {
     if (!req.file) {
       res.status(400).json({ error: 'No file uploaded' });
       return;
     }
     const parsed = UploadMeta.safeParse(req.body);
     if (!parsed.success) {
+      // multer has already written the file. Left there, the boot scan would find an
+      // untracked PDF on the next restart and import it into the library after all.
+      rmSync(req.file.path, { force: true });
       res.status(400).json({ error: 'Invalid upload metadata', issues: parsed.error.issues });
       return;
     }

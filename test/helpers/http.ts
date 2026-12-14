@@ -40,6 +40,18 @@ export class Client {
     return res;
   }
 
+  /** POST a multipart form, as the upload dialog does. */
+  async upload(path: string, form: FormData): Promise<Response> {
+    return fetch(this.base + path, {
+      method: 'POST',
+      headers: {
+        cookie: [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; '),
+        'x-csrf-token': this.cookies.get('tripsheet_csrf') ?? '',
+      },
+      body: form,
+    });
+  }
+
   /** Send and parse the JSON reply, failing loudly on an unexpected status. */
   async json<T>(method: string, path: string, body?: unknown, status = 200): Promise<T> {
     const res = await this.send(method, path, body);
