@@ -160,34 +160,46 @@ function computeBusyWindows(items: ItemRow[]): BusyWindow[] {
   for (const i of items) {
     if (!i.start_time) continue;
     const endTime = i.end_time;
-    let endDate = i.day_date;
-    let crosses = false;
-    try {
-      const a = JSON.parse(i.attributes_json) as { arrival_day_offset?: number };
-      if (a.arrival_day_offset && a.arrival_day_offset > 0) {
-        endDate = addDays(i.day_date, a.arrival_day_offset);
-        crosses = true;
-      }
-    } catch {
-      /* malformed attributes — ignore */
-    }
-    if (endTime && endTime < (i.start_time ?? '')) {
-      // Wrap-around clock value (e.g. 23:00 → 02:00) — bumps day by 1
-      // unless we already know a longer offset.
-      if (!crosses) {
-        endDate = addDays(i.day_date, 1);
-      }
-    }
     if (!endTime) continue;
+    const days = arrivalDayOffset(i) ?? (endTime < i.start_time ? 1 : 0);
     out.push({
       from_date: i.day_date,
       from_time: i.start_time,
-      to_date: endDate,
+      to_date: addDays(i.day_date, days),
       to_time: endTime,
       title: i.title,
     });
   }
   return out;
+}
+
+/**
+ * Calendar days from an item's start to its end when its attributes say so, the way the
+ * timeline counts them: a transit's departure_date → arrival_date, else the older
+ * arrival_day_offset. Null when neither is stored, so the caller falls back to reading a
+ * clock that wraps past midnight as +1 day. Without the dates a 26-hour flight that lands
+ * after the hour it left was listed as ending on its departure day, and the next day
+ * looked free.
+ */
+function arrivalDayOffset(item: ItemRow): number | null {
+  let a: { departure_date?: unknown; arrival_date?: unknown; arrival_day_offset?: unknown } | null;
+  try {
+    a = JSON.parse(item.attributes_json) as typeof a;
+  } catch {
+    return null; // malformed attributes: no stated arrival day
+  }
+  if (!a || typeof a !== 'object') return null;
+  if (typeof a.departure_date === 'string' && typeof a.arrival_date === 'string') {
+    const dep = Date.parse(`${a.departure_date}T12:00:00Z`);
+    const arr = Date.parse(`${a.arrival_date}T12:00:00Z`);
+    if (Number.isFinite(dep) && Number.isFinite(arr)) {
+      return Math.max(0, Math.round((arr - dep) / 86_400_000));
+    }
+  }
+  if (typeof a.arrival_day_offset === 'number' && Number.isFinite(a.arrival_day_offset)) {
+    return Math.max(0, Math.round(a.arrival_day_offset));
+  }
+  return null;
 }
 
 function buildUserMessage(
@@ -218,9 +230,9 @@ function buildUserMessage(
     }
   }
 
-  // Multi-day busy windows: any item whose end_time wraps past midnight
-  // or whose attributes declare an arrival_day_offset > 0 occupies time
-  // on the following day. Surface these explicitly so the model knows
+  // Multi-day busy windows: any item whose end_time wraps past midnight,
+  // or whose attributes put its arrival on a later date, occupies time
+  // on the following day(s). Surface these explicitly so the model knows
   // not to schedule meals/activities during them.
   const busy = computeBusyWindows(items);
   if (busy.length > 0) {

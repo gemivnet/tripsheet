@@ -55,7 +55,7 @@ function setup() {
     },
     userId,
   );
-  return { db, trip };
+  return { db, trip, userId };
 }
 
 /** Split `text` into text blocks the way a cited web-search answer arrives. */
@@ -109,6 +109,51 @@ describe('runSuggest', () => {
     expect(prompt).toContain('Dates: 2030-01-10 → 2030-01-12');
     // The 23:00-01:00 item wraps past midnight into the next day.
     expect(prompt).toContain('2030-01-10 23:00 → 2030-01-11 01:00');
+  });
+
+  it("ends a transit's busy window on its arrival date", async () => {
+    const { db, trip, userId } = setup();
+    const flight = (from: string, to: string, attrs: Record<string, unknown>): void => {
+      createItem(
+        db,
+        trip.id,
+        {
+          day_date: '2030-01-10',
+          kind: 'transit',
+          title: '',
+          attributes: { departure_airport: from, arrival_airport: to, ...attrs },
+        },
+        userId,
+      );
+    };
+    // Lands the next day at a later clock time than it left: no wrap to read.
+    flight('AAA', 'BBB', {
+      departure_date: '2030-01-10',
+      departure_time: '10:00',
+      arrival_date: '2030-01-11',
+      arrival_time: '12:00',
+    });
+    // Lands two days on, at an earlier clock time.
+    flight('CCC', 'DDD', {
+      departure_date: '2030-01-10',
+      departure_time: '22:00',
+      arrival_date: '2030-01-12',
+      arrival_time: '06:00',
+    });
+    // Lands the same date at an earlier clock time (across time zones): not the next day.
+    flight('EEE', 'FFF', {
+      departure_date: '2030-01-10',
+      departure_time: '17:00',
+      arrival_date: '2030-01-10',
+      arrival_time: '10:00',
+    });
+    blocks = [{ type: 'text', text: '{"suggestions":[]}' }];
+    await runSuggest(db, CONFIG, trip.id);
+
+    const prompt = (requests[0].messages as { content: string }[])[0].content;
+    expect(prompt).toContain('2030-01-10 10:00 → 2030-01-11 12:00 · "AAA → BBB"');
+    expect(prompt).toContain('2030-01-10 22:00 → 2030-01-12 06:00 · "CCC → DDD"');
+    expect(prompt).toContain('2030-01-10 17:00 → 2030-01-10 10:00 · "EEE → FFF"');
   });
 
   it('takes the answer after narration between searches', async () => {
