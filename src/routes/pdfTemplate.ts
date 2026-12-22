@@ -155,8 +155,9 @@ function formatDetail(item: ItemLike): { primary: string; detail: string | null 
   if (item.kind === 'transit') {
     const airline = get('airline');
     const flight = get('flight_number');
-    const dep = get('departure_airport');
-    const arr = get('arrival_airport');
+    // Trains and drives store places instead of airport codes.
+    const dep = get('departure_airport') ?? get('departure_place');
+    const arr = get('arrival_airport') ?? get('arrival_place');
     const seat = get('seat');
     const primary = [airline, flight].filter(Boolean).join(' ') || item.title;
     const tail = [
@@ -268,7 +269,9 @@ function groupByDay(trip: TripLike, items: ItemLike[]): DayData[] {
       if (a.sort_order !== b.sort_order) return a.sort_order - b.sort_order;
       const ta = a.start_time ?? '~~~';
       const tb = b.start_time ?? '~~~';
-      return ta !== tb ? ta.localeCompare(tb) : a.id - b.id;
+      // Plain comparison: localeCompare puts punctuation before digits, so '~~~' came first.
+      if (ta !== tb) return ta < tb ? -1 : 1;
+      return a.id - b.id;
     });
   }
 

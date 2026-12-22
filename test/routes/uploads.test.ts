@@ -146,4 +146,25 @@ describe('uploads', () => {
       { status: 'pending', doc: 100 },
     ]);
   });
+
+  it('refuses a trip that does not exist and keeps no file', async () => {
+    const res = await app.client.upload(
+      '/api/uploads',
+      form(
+        { title: 'Sample', trip_id: '999' },
+        { body: PDF, type: 'application/pdf', name: 'sample.pdf' },
+      ),
+    );
+    expect(res.status).toBe(404);
+    expect(stored()).toEqual([]);
+  });
+
+  it('keeps a non-ASCII file name intact', async () => {
+    const res = await app.client.upload(
+      '/api/uploads',
+      form({ title: 'Sample' }, { body: PDF, type: 'application/pdf', name: 'café.pdf' }),
+    );
+    const { doc } = (await res.json()) as { doc: ReferenceDocRow };
+    expect(doc.source_filename).toBe('café.pdf');
+  });
 });

@@ -2,6 +2,7 @@ import type { DB } from './db/index.js';
 import { defForKind } from './itemKinds/index.js';
 import type { ItemKind } from './types.js';
 import { generateUniqueTripSlug } from './slug.js';
+import { BROKEN_TIME, fillTimeAttrs } from './routes/trips.js';
 
 /**
  * Assign URL-safe slugs to any pre-existing trips that don't have one
@@ -94,7 +95,12 @@ export function backfillItemDerivations(db: DB): { updated: number; scanned: num
       const def = defForKind(item.kind as ItemKind);
       if (!def.derive && !def.normalizeAttrs) continue;
 
-      const normalized = def.normalizeAttrs ? def.normalizeAttrs(attrs) : attrs;
+      const storedEnd = item.end_time === BROKEN_TIME ? null : item.end_time;
+      const normalized = fillTimeAttrs(
+        item.kind as ItemKind,
+        def.normalizeAttrs ? def.normalizeAttrs(attrs) : attrs,
+        { start_time: item.start_time, end_time: storedEnd },
+      );
       const derived = def.derive ? def.derive(normalized, { start_time: item.start_time }) : {};
       const newAttrsJson = JSON.stringify(normalized);
 
@@ -110,8 +116,8 @@ export function backfillItemDerivations(db: DB): { updated: number; scanned: num
         ? (derived.start_time ?? item.start_time ?? null)
         : (item.start_time ?? derived.start_time ?? null);
       const newEndTime = def.ownsTime
-        ? (derived.end_time ?? item.end_time ?? null)
-        : (item.end_time ?? derived.end_time ?? null);
+        ? (derived.end_time ?? storedEnd ?? null)
+        : (storedEnd ?? derived.end_time ?? null);
 
       const changed =
         newAttrsJson !== item.attributes_json ||

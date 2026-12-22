@@ -121,4 +121,33 @@ describe('buildPdfHtml', () => {
     expect(html).toContain('from 15:00');
     expect(html).toContain('Dinner · A restaurant');
   });
+
+  it('keeps the route of a train that also has a confirmation', () => {
+    const html = buildPdfHtml(
+      TRIP,
+      [
+        item({
+          kind: 'transit',
+          confirmation: 'TEST01',
+          attributes_json: JSON.stringify({
+            transit_mode: 'train',
+            airline: 'Rail Co',
+            departure_place: 'Springfield',
+            arrival_place: 'Shelbyville',
+          }),
+        }),
+      ],
+      'condensed',
+    );
+    expect(html).toContain('Springfield → Shelbyville · conf TEST01');
+  });
+
+  it('lists untimed items after the timed ones', () => {
+    const html = buildPdfHtml(
+      TRIP,
+      [item({ title: 'Anytime' }), item({ title: 'Morning', start_time: '08:00' })],
+      'condensed',
+    );
+    expect(html.indexOf('Morning')).toBeLessThan(html.indexOf('Anytime'));
+  });
 });

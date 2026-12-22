@@ -4,7 +4,14 @@ import type { DB } from '../db/index.js';
 import type { ItemRow, SuggestionRow } from '../types.js';
 import { requireAuth, authed } from '../auth/middleware.js';
 import { writeAudit } from '../audit.js';
-import { createItem, ItemBody, ItemPatch, updateItem } from './trips.js';
+import {
+  createItem,
+  ItemBody,
+  ItemPatch,
+  parseAttrs,
+  syncOwnedAttrs,
+  updateItem,
+} from './trips.js';
 import { normalizeItemKind } from '../itemKinds/index.js';
 
 const SuggestionPatch = z.object({
@@ -204,7 +211,24 @@ export function applySuggestion(
         if (!suggestion.target_item_id) break;
         const before = targetOnTrip(suggestion.target_item_id);
         if (before) {
-          newItem = updateItem(db, suggestion.target_item_id, payload, userId, before);
+          // A card lists only what changes, while updateItem takes the attributes as a full
+          // replacement: a card setting a seat used to wipe the rest of the flight.
+          // A day or time on the same card goes into the stored details first, or the old
+          // ones there would win over it.
+          const sameKind = payload.kind === undefined || payload.kind === before.kind;
+          const patch =
+            payload.attributes && sameKind
+              ? {
+                  ...payload,
+                  attributes: {
+                    ...parseAttrs(
+                      syncOwnedAttrs(before, { ...before, ...(payload as Partial<ItemRow>) }),
+                    ),
+                    ...(payload.attributes as Record<string, unknown>),
+                  },
+                }
+              : payload;
+          newItem = updateItem(db, suggestion.target_item_id, patch, userId, before);
         }
         break;
       }

@@ -12,7 +12,9 @@ import {
 import { ParticipantRibbon } from '../components/ParticipantRibbon.js';
 import { Timeline } from '../components/Timeline.js';
 import { RightPane, UploadDrawer } from '../components/RightPane.js';
-import { Avatar, addDays, buildDays } from '../components/shared.js';
+import { Avatar, addDays, buildDays, compareInDay } from '../components/shared.js';
+import { reorderDay } from '../components/reorder.js';
+import { parseAttrs } from '../components/KindAttributes.js';
 import type { EditorState, RightTab } from '../components/editor-state.js';
 import { useToast } from '../components/Toast.js';
 
@@ -239,14 +241,10 @@ export function TripEditorPage({
   const reorderItemsInDay = useCallback(
     (date: string, fromIdx: number, toIdx: number): void => {
       setItems((prev) => {
-        const dayItems = prev.filter((it) => it.day_date === date).slice();
-        const [moved] = dayItems.splice(fromIdx, 1);
-        if (!moved) return prev;
-        dayItems.splice(toIdx, 0, moved);
-        const bySortOrder = new Map<number, number>();
-        dayItems.forEach((it, i) => bySortOrder.set(it.id, i));
-        dayItems.forEach((it, i) => {
-          void api.updateItem(tripId, it.id, { sort_order: i });
+        const bySortOrder = reorderDay(prev, date, fromIdx, toIdx);
+        if (bySortOrder.size === 0) return prev;
+        bySortOrder.forEach((i, id) => {
+          void api.updateItem(tripId, id, { sort_order: i });
         });
         return prev.map((it) =>
           bySortOrder.has(it.id) ? { ...it, sort_order: bySortOrder.get(it.id)! } : it,
@@ -262,14 +260,26 @@ export function TripEditorPage({
         const moved = prev.find((it) => it.id === itemId);
         if (!moved) return prev;
         const others = prev.filter((it) => it.id !== itemId);
-        const targetItems = others.filter((it) => it.day_date === toDate).slice();
+        const targetItems = others.filter((it) => it.day_date === toDate).sort(compareInDay);
         targetItems.splice(toIdx, 0, { ...moved, day_date: toDate });
         const sortMap = new Map<number, number>();
         targetItems.forEach((it, i) => sortMap.set(it.id, i));
         targetItems.forEach((it, i) => {
           const patch: Partial<Item> = { sort_order: i };
-          if (it.id === itemId) patch.day_date = toDate;
-          void api.updateItem(tripId, it.id, patch);
+          if (it.id !== itemId) {
+            void api.updateItem(tripId, it.id, patch);
+            return;
+          }
+          patch.day_date = toDate;
+          // The server also moves the dates inside the item's details (a flight's departure
+          // and arrival); take them back so the editor does not save the old ones again.
+          void api.updateItem(tripId, it.id, patch).then(({ item }) => {
+            setItems((cur) =>
+              cur.map((x) =>
+                x.id === itemId ? { ...x, attributes_json: item.attributes_json } : x,
+              ),
+            );
+          });
         });
         return prev.map((it) => {
           if (it.id === itemId) {
@@ -305,6 +315,8 @@ export function TripEditorPage({
         }
         return next;
       });
+      // The server also slid the dates inside each item's details; load those.
+      setItems((await api.getTrip(tripId)).items);
     },
     [trip, tripId],
   );
@@ -313,6 +325,10 @@ export function TripEditorPage({
     async (id: number): Promise<void> => {
       const src = items.find((it) => it.id === id);
       if (!src) return;
+      const attributes = parseAttrs(src.attributes_json);
+      // Older items keep the booking code here; the copy is not that booking.
+      delete attributes.confirmation;
+      delete attributes.reservation_number;
       const { item } = await api.createItem(tripId, {
         day_date: src.day_date,
         kind: src.kind,
@@ -326,7 +342,10 @@ export function TripEditorPage({
         cost: src.cost,
         notes: src.notes,
         sort_order: src.sort_order + 1,
-      });
+        tz: src.tz,
+        end_tz: src.end_tz,
+        attributes,
+      } as Parameters<typeof api.createItem>[1]);
       setItems((prev) => [...prev, { ...item, created_by_name: user.display_name }]);
       setDuplicateOrigin(src);
       setDuplicatingId(item.id);

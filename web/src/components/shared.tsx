@@ -252,6 +252,16 @@ export interface Day {
   lodging: Item | null;
 }
 
+/** The order of items within a day: manual order, then start time (untimed last), then id. */
+export function compareInDay(a: Item, b: Item): number {
+  if (a.sort_order !== b.sort_order) return a.sort_order - b.sort_order;
+  // Plain comparison: localeCompare puts punctuation before digits, so '~~~' came first.
+  const ta = a.start_time ?? '~~~';
+  const tb = b.start_time ?? '~~~';
+  if (ta !== tb) return ta < tb ? -1 : 1;
+  return a.id - b.id;
+}
+
 export function buildDays(trip: { start_date: string; end_date: string }, items: Item[]): Day[] {
   const byDate = new Map<string, Item[]>();
   for (const it of items) {
@@ -357,13 +367,7 @@ export function buildDays(trip: { start_date: string; end_date: string }, items:
     //    items drift to the end. So you get "automatic chronology
     //    when you haven't reordered anything" without locking the
     //    untimed group below the timed group permanently.
-    const dayItems = (byDate.get(date) ?? []).slice().sort((a, b) => {
-      if (a.sort_order !== b.sort_order) return a.sort_order - b.sort_order;
-      const ta = a.start_time ?? '~~~';
-      const tb = b.start_time ?? '~~~';
-      if (ta !== tb) return ta.localeCompare(tb);
-      return a.id - b.id;
-    });
+    const dayItems = (byDate.get(date) ?? []).slice().sort(compareInDay);
     return {
       date,
       label: formatDayLabel(date),
@@ -439,15 +443,24 @@ function findActiveLodging(allItems: Item[], date: string): Item | null {
     .slice()
     .sort((a, b) => a.day_date.localeCompare(b.day_date) || a.id - b.id);
   let active: Item | null = null;
+  // Whether an earlier stay was still open when the day of `active` began.
+  let replaced = false;
   for (const it of lodgingItems) {
     if (it.kind === 'checkin') {
+      if (active?.day_date !== it.day_date) replaced = active != null;
       active = it;
-    } else if (it.kind === 'checkout') {
+    } else if (
+      active?.day_date === it.day_date &&
+      (replaced || !it.location || it.location !== active.location)
+    ) {
+      // A day that changes hotels: this checkout belongs to the earlier stay, whichever
+      // item was entered first. Only a check-in and checkout at one place, with no earlier
+      // stay open, is a room used for the day.
+    } else {
       // A checkout on the same date as the night counts as ending the stay
       // for the night BEFORE — you're not sleeping there that night.
       // (E.g. checkout on May 16 means May 15 is the last night.)
-      if (it.day_date === date) active = null;
-      else if (active && it.day_date > active.day_date) active = null;
+      active = null;
     }
   }
   return active;

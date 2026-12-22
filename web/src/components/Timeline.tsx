@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Item, Participant } from '../api.js';
 import { Avatar, KIND_META, TypeDot, TypePill, type Day } from './shared.js';
 import type { EditorState } from './editor-state.js';
+import { dropIndex } from './reorder.js';
 import { useToast } from './Toast.js';
 
 export function Timeline({ state }: { state: EditorState }): JSX.Element {
@@ -412,7 +413,7 @@ function DaySection({
                       style={{ display: 'flex', gap: 8, marginBottom: 8, alignItems: 'stretch' }}
                     >
                       {row.map((item) => {
-                        const idx = day.items.findIndex((it) => it.id === item.id);
+                        const idx = dropIndex(day.items, item);
                         return (
                           <div
                             key={item.id}
@@ -447,7 +448,7 @@ function DaySection({
                     </div>
                   ) : (
                     row.map((item) => {
-                      const idx = day.items.findIndex((it) => it.id === item.id);
+                      const idx = dropIndex(day.items, item);
                       return (
                         <div
                           key={item.id}

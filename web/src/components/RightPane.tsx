@@ -201,6 +201,11 @@ function formFromItem(item: Item): FormState {
   };
 }
 
+function datesKey(item: Item): string {
+  const a = formFromItem(item).attributes;
+  return [item.id, item.day_date, a.departure_date, a.arrival_date, a.end_date].join('|');
+}
+
 function EventTab({ state }: { state: EditorState }): JSX.Element {
   const { days, items, selectedItemId, selectItem, updateItem, createItem, addForDate, closeAdd } =
     state;
@@ -217,6 +222,14 @@ function EventTab({ state }: { state: EditorState }): JSX.Element {
   useEffect(() => {
     if (selected) setForm(formFromItem(selected));
   }, [selectedItemId]);
+
+  // Moving the open item (a drag, a deleted day) changes the dates stored in its details.
+  // The form kept the old ones, and leaving any field saved them and moved the item back.
+  // Only the dates trigger this, so typing in another field is never overwritten.
+  const storedDates = selected ? datesKey(selected) : '';
+  useEffect(() => {
+    if (selected) setForm((p) => ({ ...p, attributes: formFromItem(selected).attributes }));
+  }, [storedDates]);
 
   // The server fills or moves an end time it derives (an activity's start + duration, a
   // package's end-time attribute). Without this the field kept the value it had when the

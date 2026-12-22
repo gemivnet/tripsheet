@@ -354,7 +354,9 @@ function buildLodging(kind: 'checkin' | 'checkout', label: string, hint: string)
       const property = a.property_name ?? a.address ?? null;
       const action = kind === 'checkin' ? 'Check-in' : 'Check-out';
       return {
-        title: property ? `${action} · ${property}` : action,
+        // No property: no derived title, so one that came with the item (an AI card, a PDF
+        // import) is kept. An empty title still falls back to the kind's label on save.
+        title: property ? `${action} · ${property}` : null,
         location: property,
         start_time: a.policy_time ?? null,
         cost: a.rate ?? null,
@@ -423,9 +425,10 @@ const meal: ItemKindDef = {
   attrs: MealAttrs,
   derive(attrs) {
     const a = attrs as z.infer<typeof MealAttrs>;
-    const mealLabel = a.meal_type ? a.meal_type[0].toUpperCase() + a.meal_type.slice(1) : 'Meal';
+    const mealType = a.meal_type ? a.meal_type[0].toUpperCase() + a.meal_type.slice(1) : null;
     return {
-      title: a.venue_name ? `${mealLabel} · ${a.venue_name}` : mealLabel,
+      // Neither field set: no derived title, for the same reason as lodging above.
+      title: a.venue_name ? `${mealType ?? 'Meal'} · ${a.venue_name}` : mealType,
       location: a.venue_name ?? a.address ?? null,
     };
   },
@@ -541,7 +544,8 @@ const activity: ItemKindDef = {
     // Compute end_time from start_time + duration_min when both are available.
     let end_time: string | null = null;
     const startTime = base?.start_time ?? null;
-    if (startTime && a.duration_min && a.duration_min > 0) {
+    // An imported start time can be any text ("morning"), which would compute NaN:NaN.
+    if (startTime && /^\d{1,2}:\d{2}$/.test(startTime) && a.duration_min && a.duration_min > 0) {
       const [h, m] = startTime.split(':').map(Number);
       const totalMin = h * 60 + m + a.duration_min;
       end_time = `${String(Math.floor(totalMin / 60) % 24).padStart(2, '0')}:${String(totalMin % 60).padStart(2, '0')}`;

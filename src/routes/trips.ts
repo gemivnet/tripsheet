@@ -12,7 +12,7 @@ import {
 } from '../types.js';
 import { requireAuth, authed } from '../auth/middleware.js';
 import { writeAudit } from '../audit.js';
-import { defForKind, safeParseAttrs, KINDS } from '../itemKinds/index.js';
+import { defForKind, safeParseAttrs, KINDS, type DerivedFields } from '../itemKinds/index.js';
 import { buildPdfHtml, type PdfMode } from './pdfTemplate.js';
 import { reimportTrip } from '../ai/parsePdf.js';
 import { generateUniqueTripSlug, looksLikeSlug } from '../slug.js';
@@ -58,6 +58,9 @@ export const ItemBody = ItemFields.extend({
 // inside .partial(), so every PATCH that left the title out (a notes edit, a drag to
 // reorder, a time zone change) came through as title '' and blanked the item.
 export const ItemPatch = ItemFields.partial();
+
+/** Error text when a trip would end before it starts; such a trip has no days to show. */
+const DATES_REVERSED = 'The trip ends before it starts';
 
 type TripBodyT = z.infer<typeof TripBody>;
 type ItemBodyT = z.infer<typeof ItemBody>;
@@ -121,6 +124,10 @@ export function tripsRouter(db: DB, uploadDir?: string): Router {
     const parsed = TripBody.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Invalid trip payload', issues: parsed.error.issues });
+      return;
+    }
+    if (parsed.data.end_date < parsed.data.start_date) {
+      res.status(400).json({ error: DATES_REVERSED });
       return;
     }
     const userId = authed(req).user.id;
@@ -240,6 +247,14 @@ export function tripsRouter(db: DB, uploadDir?: string): Router {
     const parsed = TripBody.partial().safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Invalid patch', issues: parsed.error.issues });
+      return;
+    }
+    const { start_date, end_date } = parsed.data;
+    if (
+      (start_date !== undefined || end_date !== undefined) &&
+      (end_date ?? trip.end_date) < (start_date ?? trip.start_date)
+    ) {
+      res.status(400).json({ error: DATES_REVERSED });
       return;
     }
     const userId = authed(req).user.id;
@@ -427,8 +442,9 @@ export function updateTrip(
  *    when the day was a typo or the user wants an empty placeholder.
  *
  * Special-cases the start day (advance start_date by one in `shift`
- * mode) and the end day (always shrink end_date). All writes happen in
- * one transaction so the trip can never be left mid-shift.
+ * mode) and the end day (always shrink end_date). The only day of a trip
+ * is emptied but kept, since a trip cannot end before it starts. All writes
+ * happen in one transaction so the trip can never be left mid-shift.
  */
 export function deleteDay(
   db: DB,
@@ -456,24 +472,36 @@ export function deleteDay(
     let shifted = 0;
     let nextStart = trip.start_date;
     let nextEnd = trip.end_date;
+    const onlyDay = trip.start_date === trip.end_date;
     if (mode === 'shift') {
       const later = db
-        .prepare<
-          [number, string],
-          ItemRow
-        >('SELECT id, day_date FROM items WHERE trip_id = ? AND day_date > ? ORDER BY day_date')
-        .all(trip.id, date);
-      const updateDay = db.prepare('UPDATE items SET day_date = ?, updated_at = ? WHERE id = ?');
+        .prepare<[number], ItemRow>('SELECT * FROM items WHERE trip_id = ? ORDER BY day_date')
+        .all(trip.id);
+      const updateDay = db.prepare(
+        'UPDATE items SET day_date = ?, attributes_json = ?, updated_at = ? WHERE id = ?',
+      );
       const now = new Date().toISOString();
       for (const it of later) {
-        updateDay.run(addDays(it.day_date, -1), now, it.id);
-        shifted += 1;
+        // Dates kept in the attributes slide too, including the end of a stay or tour that
+        // began before the deleted day.
+        // A tour whose last day is the deleted one now ends the day before. An item that
+        // moves takes all its dates along, also an arrival that is a day earlier than the
+        // departure (a flight over the date line).
+        const moves = it.day_date > date;
+        const attrsJson = mapAttrDates(it.kind, it.attributes_json, (d) =>
+          moves || d > date || (d === date && it.kind === 'package') ? addDays(d, -1) : d,
+        );
+        if (!moves && attrsJson === it.attributes_json) continue;
+        updateDay.run(moves ? addDays(it.day_date, -1) : it.day_date, attrsJson, now, it.id);
+        if (moves) shifted += 1;
       }
       // Shift mode always shortens at the END, whichever day was removed. Every later item
       // has just slid back one day, so advancing start_date instead would move the whole
       // trip out from under its own items: the item that landed on the old first day would
       // fall outside the range entirely and vanish from the day-enumerated timeline.
-      nextEnd = addDays(trip.end_date, -1);
+      if (!onlyDay) nextEnd = addDays(trip.end_date, -1);
+    } else if (onlyDay) {
+      // keep the one day, now empty
     } else if (date === trip.end_date) {
       nextEnd = addDays(trip.end_date, -1);
     } else if (date === trip.start_date) {
@@ -590,6 +618,7 @@ export function pdfDisposition(tripName: string): string {
 
 export function createItem(db: DB, tripId: number, body: ItemBodyT, userId: number): ItemRow {
   const merged = applyDerivation(body);
+  merged.attributes = fillTimeAttrs(merged.kind as ItemKind, merged.attributes ?? {}, merged);
   const now = new Date().toISOString();
   const tx = db.transaction((): ItemRow => {
     const info = db
@@ -633,6 +662,108 @@ export function createItem(db: DB, tripId: number, body: ItemBodyT, userId: numb
   return tx();
 }
 
+/** An item's stored attributes; malformed ones read as empty. */
+export function parseAttrs(json: string): Record<string, unknown> {
+  try {
+    const parsed: unknown = JSON.parse(json);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** What an activity's end used to be stored as when its start time was not HH:MM. */
+export const BROKEN_TIME = 'NaN:NaN';
+
+/** Attributes holding calendar dates of the item itself. */
+const DATE_ATTRS: Partial<Record<ItemKind, string[]>> = {
+  transit: ['departure_date', 'arrival_date'],
+  package: ['end_date'],
+};
+
+/** Attributes that own the item's start and end time (the `ownsTime` kinds). */
+const TIME_ATTRS: Partial<Record<ItemKind, { start: string; end?: string }>> = {
+  transit: { start: 'departure_time', end: 'arrival_time' },
+  checkin: { start: 'policy_time' },
+  checkout: { start: 'policy_time' },
+};
+
+/**
+ * Store the item's own times in the attributes that own them when those are empty (a time
+ * typed in the Add form). The editor shows the time in the attribute's field, and clearing
+ * that field could not be told apart from one that was never set.
+ */
+export function fillTimeAttrs(
+  kind: ItemKind,
+  attrs: Record<string, unknown>,
+  times: { start_time?: string | null; end_time?: string | null },
+): Record<string, unknown> {
+  const owned = TIME_ATTRS[kind];
+  if (!owned) return attrs;
+  const out = { ...attrs };
+  const fill = (key: string | undefined, time: string | null | undefined): void => {
+    if (key && !out[key] && time && /^\d{2}:\d{2}$/.test(time)) out[key] = time;
+  };
+  fill(owned.start, times.start_time);
+  fill(owned.end, times.end_time);
+  return out;
+}
+
+/** Apply `fn` to every date an item stores in its attributes; other content is untouched. */
+function mapAttrDates(kind: ItemKind, json: string, fn: (date: string) => string): string {
+  const attrs = parseAttrs(json);
+  let changed = false;
+  for (const key of DATE_ATTRS[kind] ?? []) {
+    const value = attrs[key];
+    // An impossible date passes the attribute schema, which only checks its shape.
+    if (typeof value !== 'string' || !Number.isFinite(Date.parse(`${value}T12:00:00Z`))) continue;
+    const next = fn(value);
+    if (next !== value) {
+      attrs[key] = next;
+      changed = true;
+    }
+  }
+  return changed ? JSON.stringify(attrs) : json;
+}
+
+/**
+ * Carry a change of day or time made on the item itself (a drag to another day, an AI card)
+ * into the attributes that own those values. Without this the item kept its old dates
+ * inside, and the next attribute edit or the derivation pass on boot moved it back.
+ */
+export function syncOwnedAttrs(before: ItemRow, next: ItemRow): string {
+  let json = before.attributes_json;
+  if (next.day_date !== before.day_date) {
+    const day = (d: string): number => Date.parse(`${d}T12:00:00Z`) / 86_400_000;
+    const moved = Math.round(day(next.day_date) - day(before.day_date));
+    // day_date is only checked for its shape, so an impossible date gives no distance.
+    if (Number.isFinite(moved)) json = mapAttrDates(next.kind, json, (d) => addDays(d, moved));
+  }
+  const owned = TIME_ATTRS[next.kind];
+  if (!owned) return json;
+  const attrs = parseAttrs(json);
+  let changed = false;
+  const carry = (key: string | undefined, was: string | null, now: string | null): void => {
+    if (!key || was === now) return;
+    // Text that is not HH:MM cannot live in the attribute; the item's own column keeps it.
+    // (undefined drops the key when the attributes are written back.)
+    const value = now && /^\d{2}:\d{2}$/.test(now) ? now : undefined;
+    if (attrs[key] === value) return;
+    attrs[key] = value;
+    changed = true;
+  };
+  carry(owned.start, before.start_time, next.start_time);
+  carry(owned.end, before.end_time, next.end_time);
+  return changed ? JSON.stringify(attrs) : json;
+}
+
+/** What a kind derives from an item's stored attributes. */
+function derivedFrom(kind: ItemKind, json: string, start: string | null): DerivedFields {
+  return (
+    defForKind(kind).derive?.(safeParseAttrs(kind, parseAttrs(json)), { start_time: start }) ?? {}
+  );
+}
+
 /**
  * An end time a kind computes from other fields (an activity's start + duration, a
  * package's end-time attribute) has to follow those fields. updateItem only filled an
@@ -643,21 +774,20 @@ export function createItem(db: DB, tripId: number, body: ItemBodyT, userId: numb
  */
 function followDerivedEnd(before: ItemRow, next: ItemRow, nextAttrsJson: string): string | null {
   const def = defForKind(next.kind);
-  if (!def.derive || def.ownsTime || !before.end_time) return next.end_time;
-  const parse = (json: string): Record<string, unknown> => {
-    try {
-      return JSON.parse(json) as Record<string, unknown>;
-    } catch {
-      return {};
-    }
-  };
+  if (!def.derive || def.ownsTime) return next.end_time;
+  if (!before.end_time) {
+    // An old start that was not HH:MM ("morning") gave no end to follow, so the first real
+    // start fills it. Otherwise an empty end was left empty on purpose and stays so.
+    const unusableStart = !!before.start_time && !/^\d{1,2}:\d{2}$/.test(before.start_time);
+    return unusableStart
+      ? (derivedFrom(next.kind, nextAttrsJson, next.start_time).end_time ?? null)
+      : next.end_time;
+  }
   const derivedEnd = (
     kind: ItemKind,
     attrsJson: string,
     start: string | null,
-  ): string | null | undefined =>
-    defForKind(kind).derive?.(safeParseAttrs(kind, parse(attrsJson)), { start_time: start })
-      .end_time;
+  ): string | null | undefined => derivedFrom(kind, attrsJson, start).end_time;
   if (derivedEnd(before.kind, before.attributes_json, before.start_time) !== before.end_time) {
     return next.end_time;
   }
@@ -672,6 +802,8 @@ export function updateItem(
   before: ItemRow,
 ): ItemRow {
   const tx = db.transaction((): ItemRow => {
+    // An end time once computed from a start that was not HH:MM; it counts as none.
+    if (before.end_time === BROKEN_TIME) before = { ...before, end_time: null };
     const next: ItemRow = {
       ...before,
       ...(patch as Partial<ItemRow>),
@@ -679,7 +811,7 @@ export function updateItem(
     };
     // For PATCH, derive only when attributes were touched — otherwise
     // the user's pre-existing top-level fields would get clobbered.
-    let attrsJson = before.attributes_json;
+    let attrsJson: string;
     if (patch.attributes !== undefined) {
       const merged = applyDerivation({
         ...(next as unknown as ItemBodyT),
@@ -706,6 +838,40 @@ export function updateItem(
       next.cost = next.cost ?? merged.cost ?? null;
       next.tz = next.tz ?? merged.tz ?? null;
       next.end_tz = next.end_tz ?? merged.end_tz ?? null;
+
+      // The lines above only fill holes, so a value the old attributes had produced stayed
+      // for good: a flight whose airport changed kept the first airport's time zone. Where
+      // the stored value is the one the old attributes derive, take the new one instead; a
+      // value the user typed over it stays.
+      const was = derivedFrom(before.kind, before.attributes_json, before.start_time);
+      const now = derivedFrom(next.kind, attrsJson, next.start_time);
+      const follows = (key: 'tz' | 'end_tz' | 'hours' | 'cost' | 'start_time' | 'end_time') =>
+        patch[key] === undefined && before[key] != null && before[key] === was[key];
+      for (const key of ['tz', 'end_tz', 'hours', 'cost'] as const) {
+        if (follows(key)) next[key] = now[key] ?? null;
+      }
+      if (def.ownsTime) {
+        if (follows('start_time')) next.start_time = now.start_time ?? null;
+        if (follows('end_time')) next.end_time = now.end_time ?? null;
+      }
+      if (
+        def.derivesTitle &&
+        !now.title &&
+        patch.title === undefined &&
+        before.title === was.title
+      ) {
+        next.title = def.label;
+      }
+    } else {
+      attrsJson = syncOwnedAttrs(before, next);
+    }
+    // A new kind replaces the title the old kind had produced; a typed title stays.
+    const kindDef = defForKind(next.kind);
+    if (next.kind !== before.kind && kindDef.derivesTitle && patch.title === undefined) {
+      const old = derivedFrom(before.kind, before.attributes_json, before.start_time).title;
+      if (before.title === (old ?? defForKind(before.kind).label)) {
+        next.title = derivedFrom(next.kind, attrsJson, next.start_time).title ?? kindDef.label;
+      }
     }
     if (patch.end_time === undefined) {
       next.end_time = followDerivedEnd(before, next, attrsJson);

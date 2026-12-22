@@ -256,7 +256,7 @@ function formatTime(item: Item): string {
   return item.start_time;
 }
 
-function formatDetail(item: Item): { primary: string; secondary: string | null } {
+export function formatDetail(item: Item): { primary: string; secondary: string | null } {
   let attrs: Record<string, unknown> = {};
   try {
     attrs = JSON.parse(item.attributes_json) as Record<string, unknown>;
@@ -271,10 +271,11 @@ function formatDetail(item: Item): { primary: string; secondary: string | null }
   if (item.kind === 'transit') {
     const airline = get('airline');
     const flight = get('flight_number');
-    const dep = get('departure_airport');
-    const arr = get('arrival_airport');
+    // Trains and drives store places instead of airport codes.
+    const dep = get('departure_airport') ?? get('departure_place');
+    const arr = get('arrival_airport') ?? get('arrival_place');
     const seat = get('seat');
-    const conf = get('confirmation');
+    const conf = item.confirmation ?? get('confirmation');
     const primary = [airline, flight].filter(Boolean).join(' ') || item.title;
     const tail = [
       dep && arr ? `${dep} → ${arr}` : null,
@@ -289,7 +290,7 @@ function formatDetail(item: Item): { primary: string; secondary: string | null }
   if (item.kind === 'checkin' || item.kind === 'checkout') {
     const property = get('property_name');
     const room = get('room_type');
-    const conf = get('confirmation');
+    const conf = item.confirmation ?? get('confirmation');
     return {
       primary: property
         ? `${item.kind === 'checkin' ? 'Check-in' : 'Check-out'} · ${property}`
@@ -321,7 +322,7 @@ function formatDetail(item: Item): { primary: string; secondary: string | null }
   if (item.kind === 'reservation') {
     const venue = get('venue_name');
     const party = get('party_size');
-    const resvNum = get('reservation_number');
+    const resvNum = item.confirmation ?? get('reservation_number');
     return {
       primary: venue ?? item.title,
       secondary:

@@ -35,7 +35,11 @@ export function uploadsRouter(db: DB, config: Config, dataDir: string): Router {
       cb(null, `${randomUUID()}${ext}`);
     },
   });
+  // Browsers send the file name as UTF-8; multer reads it as latin1 unless told. The option
+  // is documented by multer but missing from its type package.
+  const charset = { defParamCharset: 'utf8' };
   const upload = multer({
+    ...charset,
     storage,
     limits: { fileSize: config.uploads.max_bytes },
     fileFilter: (_req, file, cb) => {
@@ -166,6 +170,15 @@ export function uploadsRouter(db: DB, config: Config, dataDir: string): Router {
       // untracked PDF on the next restart and import it into the library after all.
       removeStored(req.file.filename);
       res.status(400).json({ error: 'Invalid upload metadata', issues: parsed.error.issues });
+      return;
+    }
+    // An unknown trip would fail the foreign key as a bare 500 and leave the file behind.
+    if (
+      parsed.data.trip_id != null &&
+      !db.prepare('SELECT 1 FROM trips WHERE id = ?').get(parsed.data.trip_id)
+    ) {
+      removeStored(req.file.filename);
+      res.status(404).json({ error: 'Trip not found' });
       return;
     }
     const userId = authed(req).user.id;
