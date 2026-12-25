@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, type ReferenceDoc, type Trip } from '../api.js';
-import { inputStyle, labelStyle } from '../components/shared.js';
+import { Icon } from 'stylesheet/react';
 import { UploadDrawer } from '../components/RightPane.js';
 
 export function TripsPage({
@@ -50,59 +50,30 @@ export function TripsPage({
   }, [docs]);
 
   return (
-    <div className="trips-page">
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'baseline',
-          justifyContent: 'space-between',
-          marginBottom: 20,
-        }}
-      >
-        <h2>Your trips</h2>
+    <div className="ts-page">
+      <div className="ss-pagehead">
+        <h1>Your trips</h1>
         {!creating && trips.length > 0 && (
-          <button className="primary" onClick={() => setCreating(true)} style={primaryBtnStyle}>
-            + New trip
+          <button className="ss-btn ss-btn-primary" onClick={() => setCreating(true)}>
+            <Icon name="plus" />
+            New trip
           </button>
         )}
       </div>
 
       {loading ? (
-        <div className="empty" style={emptyStyle}>
-          Loading…
-        </div>
+        <div className="ss-panel ss-empty">Loading…</div>
       ) : trips.length === 0 && !creating ? (
-        <div
-          className="empty"
-          style={{
-            ...emptyStyle,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: 14,
-            padding: '48px 24px',
-          }}
-        >
-          <div
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontSize: 22,
-              fontWeight: 600,
-              letterSpacing: '-0.02em',
-              color: 'var(--text)',
-            }}
-          >
-            No trips yet.
-          </div>
-          <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>
-            Start with a name, dates, and where you're headed.
-          </div>
-          <button className="primary" onClick={() => setCreating(true)} style={primaryBtnStyle}>
-            + Plan your first trip
+        <div className="ss-panel ss-empty">
+          <h2 className="ts-h2">No trips yet.</h2>
+          <p>Start with a name, dates, and where you&apos;re headed.</p>
+          <button className="ss-btn ss-btn-primary" onClick={() => setCreating(true)}>
+            <Icon name="plus" />
+            Plan your first trip
           </button>
         </div>
       ) : (
-        <div className="trips-list">
+        <div className="ts-list">
           {trips.map((t) => (
             <TripCard
               key={t.id}
@@ -115,7 +86,7 @@ export function TripsPage({
       )}
 
       {creating && (
-        <div style={{ marginTop: 24 }}>
+        <div className="ts-section">
           <NewTripForm
             onCancel={() => setCreating(false)}
             onCreated={(t) => {
@@ -127,37 +98,24 @@ export function TripsPage({
         </div>
       )}
 
-      <div style={{ marginTop: 48 }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'baseline',
-            justifyContent: 'space-between',
-            marginBottom: 16,
-          }}
-        >
-          <h2
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontSize: 24,
-              fontWeight: 700,
-              letterSpacing: '-0.02em',
-            }}
-          >
-            Reference library
-          </h2>
-          <button onClick={() => setUploadOpen(true)} style={primaryBtnStyle}>
-            + Upload PDF
+      <div className="ts-section">
+        <div className="ss-pagehead">
+          <h2 className="ts-h2">Reference library</h2>
+          <button onClick={() => setUploadOpen(true)} className="ss-btn">
+            <Icon name="plus" />
+            Upload PDF
           </button>
         </div>
 
         {docs.length === 0 ? (
-          <div style={{ ...emptyStyle, padding: '28px 24px', fontSize: 13 }}>
-            Upload past itineraries or travel journals — the AI will use them as priors for
-            suggestions on every trip.
+          <div className="ss-panel ss-empty">
+            <p>
+              Upload past itineraries or travel journals — the AI will use them as priors for
+              suggestions on every trip.
+            </p>
           </div>
         ) : (
-          <div style={{ display: 'grid', gap: 10 }}>
+          <div className="ts-list">
             {docs.map((d) => (
               <DocRow key={d.id} doc={d} onReparsed={refreshDocs} onOpenTrip={onOpen} />
             ))}
@@ -192,18 +150,14 @@ function TripCard({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
-    <div
-      className="trip-card"
-      onClick={() => !confirming && onOpen()}
-      style={{ position: 'relative' }}
-    >
-      <h3>{trip.name}</h3>
+    <div className="ss-panel ts-trip" onClick={() => !confirming && onOpen()}>
+      <h3 className="ts-h3">{trip.name}</h3>
       {error !== null && (
-        <div role="alert" style={{ color: 'oklch(58% 0.16 25)', fontSize: 11.5, marginTop: 4 }}>
+        <div role="alert" className="ss-small ts-bad-text">
           {error}
         </div>
       )}
-      <div className="meta">
+      <div className="ss-small ss-muted">
         {trip.start_date} → {trip.end_date}
         {trip.destination ? ` · ${trip.destination}` : ''}
       </div>
@@ -238,25 +192,12 @@ function TripCard({
           })();
         }}
         disabled={busy}
-        style={{
-          position: 'absolute',
-          top: 8,
-          right: 8,
-          background: confirming ? 'oklch(58% 0.16 25)' : 'transparent',
-          color: confirming ? '#fff' : 'var(--text-muted)',
-          border: '1.5px solid',
-          borderColor: confirming ? 'oklch(58% 0.16 25)' : 'var(--border)',
-          borderRadius: 6,
-          width: 22,
-          height: 22,
-          padding: 0,
-          fontSize: 13,
-          lineHeight: 1,
-          cursor: 'pointer',
-          fontWeight: 600,
-        }}
+        aria-label={confirming ? 'Confirm delete' : 'Delete this trip'}
+        className={
+          confirming ? 'ss-btn ss-btn-sm ss-btn-delete ts-x' : 'ss-btn ss-btn-sm ss-btn-ghost ts-x'
+        }
       >
-        ×
+        <Icon name="close" size={14} />
       </button>
     </div>
   );
@@ -306,57 +247,20 @@ function DocRow({
   };
 
   return (
-    <div
-      style={{
-        background: 'var(--surface)',
-        padding: '12px 16px',
-        borderRadius: 10,
-        border: '1.5px solid var(--border)',
-        display: 'flex',
-        alignItems: 'center',
-        gap: 12,
-      }}
-    >
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontSize: 17,
-            fontWeight: 600,
-            letterSpacing: '-0.01em',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {doc.title}
-        </div>
-        <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+    <div className="ss-panel ts-doc">
+      <div className="ts-grow">
+        <div className="ts-h3 ts-ellipsis">{doc.title}</div>
+        <div className="ss-small ss-muted">
           {kindLabel(doc.kind)} · {new Date(doc.uploaded_at).toLocaleDateString()}
           {doc.parsed_summary ? ` · ${truncate(doc.parsed_summary, 90)}` : ''}
         </div>
         {doc.derived_trip_id != null && onOpenTrip && (
-          <button
-            onClick={() => onOpenTrip(doc.derived_trip_id!)}
-            style={{
-              marginTop: 6,
-              background: 'none',
-              border: 'none',
-              padding: 0,
-              color: 'var(--accent)',
-              fontSize: 12,
-              fontWeight: 600,
-              cursor: 'pointer',
-              textAlign: 'left',
-            }}
-          >
+          <button onClick={() => onOpenTrip(doc.derived_trip_id!)} className="ts-textlink">
             → Open the trip built from this PDF
           </button>
         )}
         {doc.parse_status === 'error' && doc.parse_error && (
-          <div style={{ fontSize: 11, color: 'oklch(45% 0.15 25)', marginTop: 4 }}>
-            {truncate(doc.parse_error, 180)}
-          </div>
+          <div className="ss-small ts-bad-text">{truncate(doc.parse_error, 180)}</div>
         )}
       </div>
       <DocStatusBadge status={doc.parse_status} />
@@ -365,17 +269,7 @@ function DocRow({
           onClick={() => void reparse()}
           disabled={reparsing}
           title={doc.parse_status === 'complete' ? 'Reparse this PDF' : 'Retry parsing'}
-          style={{
-            background: 'none',
-            border: '1.5px solid var(--border)',
-            color: 'var(--text-muted)',
-            fontSize: 11,
-            fontWeight: 600,
-            padding: '5px 10px',
-            borderRadius: 6,
-            cursor: reparsing ? 'default' : 'pointer',
-            flexShrink: 0,
-          }}
+          className="ss-btn ss-btn-sm"
         >
           {reparsing ? '…' : doc.parse_status === 'complete' ? 'Reparse' : 'Retry'}
         </button>
@@ -388,23 +282,12 @@ function DocRow({
             ? 'Click again to confirm — PDF, parsed items, and any pending suggestions will be removed'
             : 'Delete this PDF'
         }
-        style={{
-          background: confirmDel ? 'oklch(58% 0.16 25)' : 'transparent',
-          color: confirmDel ? '#fff' : 'var(--text-muted)',
-          border: '1.5px solid',
-          borderColor: confirmDel ? 'oklch(58% 0.16 25)' : 'var(--border)',
-          width: 26,
-          height: 26,
-          padding: 0,
-          borderRadius: 6,
-          fontSize: 14,
-          lineHeight: 1,
-          cursor: busyDel ? 'default' : 'pointer',
-          flexShrink: 0,
-          fontWeight: 600,
-        }}
+        aria-label={confirmDel ? 'Confirm delete' : 'Delete this PDF'}
+        className={
+          confirmDel ? 'ss-btn ss-btn-sm ss-btn-delete ts-x' : 'ss-btn ss-btn-sm ss-btn-danger ts-x'
+        }
       >
-        ×
+        <Icon name="close" size={14} />
       </button>
     </div>
   );
@@ -417,34 +300,23 @@ function isStale(uploadedAt: string): boolean {
 }
 
 function DocStatusBadge({ status }: { status: ReferenceDoc['parse_status'] }): JSX.Element {
-  const style: React.CSSProperties = {
-    fontSize: 10,
-    fontWeight: 700,
-    letterSpacing: '0.06em',
-    textTransform: 'uppercase',
-    padding: '3px 8px',
-    borderRadius: 6,
-    flexShrink: 0,
-  };
   if (status === 'complete') {
     return (
-      <span style={{ ...style, background: 'oklch(94% 0.05 150)', color: 'oklch(40% 0.12 150)' }}>
-        parsed
+      <span className="ss-tag ss-good">
+        <Icon name="check" size={13} />
+        Parsed
       </span>
     );
   }
   if (status === 'error') {
     return (
-      <span style={{ ...style, background: 'oklch(93% 0.06 25)', color: 'oklch(45% 0.15 25)' }}>
-        error
+      <span className="ss-tag ss-bad">
+        <Icon name="close" size={13} />
+        Error
       </span>
     );
   }
-  return (
-    <span style={{ ...style, background: 'oklch(94% 0.04 75)', color: 'oklch(50% 0.08 75)' }}>
-      parsing…
-    </span>
-  );
+  return <span className="ss-tag ss-warn">Parsing…</span>;
 }
 
 function kindLabel(kind: string): string {
@@ -496,140 +368,80 @@ function NewTripForm({
   }
 
   return (
-    <form
-      onSubmit={(e) => void submit(e)}
-      style={{
-        background: 'var(--surface)',
-        border: '1.5px solid var(--border)',
-        borderRadius: 12,
-        padding: 22,
-        display: 'grid',
-        gap: 14,
-        boxShadow: '0 4px 16px oklch(20% 0.04 65 / 0.04)',
-      }}
-    >
-      <div
-        style={{
-          fontFamily: 'var(--font-display)',
-          fontSize: 20,
-          fontWeight: 600,
-          letterSpacing: '-0.02em',
-          marginBottom: 4,
-        }}
-      >
-        New trip
-      </div>
+    <form onSubmit={(e) => void submit(e)} className="ss-panel ss-stack">
+      <h2 className="ts-h2">New trip</h2>
 
-      <div>
-        <label style={labelStyle}>Name</label>
+      <div className="ss-field">
+        <label className="ss-label">Name</label>
         <input
           type="text"
           placeholder="e.g. Springfield spring break"
           value={name}
           onChange={(e) => setName(e.target.value)}
           required
-          style={inputStyle}
+          className="ss-input"
         />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-        <div>
-          <label style={labelStyle}>Start date</label>
+      <div className="ts-two">
+        <div className="ss-field">
+          <label className="ss-label">Start date</label>
           <input
             type="date"
             value={startDate}
             onChange={(e) => setStartDate(e.target.value)}
             required
-            style={inputStyle}
+            className="ss-input"
           />
         </div>
-        <div>
-          <label style={labelStyle}>End date</label>
+        <div className="ss-field">
+          <label className="ss-label">End date</label>
           <input
             type="date"
             value={endDate}
             onChange={(e) => setEndDate(e.target.value)}
             required
-            style={inputStyle}
+            className="ss-input"
           />
         </div>
       </div>
 
-      <div>
-        <label style={labelStyle}>Destination</label>
+      <div className="ss-field">
+        <label className="ss-label">Destination</label>
         <input
           type="text"
           placeholder="Where are you headed?"
           value={destination}
           onChange={(e) => setDestination(e.target.value)}
-          style={inputStyle}
+          className="ss-input"
         />
       </div>
 
-      <div>
-        <label style={labelStyle}>Goals</label>
+      <div className="ss-field">
+        <label className="ss-label">Goals</label>
         <textarea
           placeholder="What do you want out of this trip? (helps the AI tailor suggestions)"
           value={goals}
           onChange={(e) => setGoals(e.target.value)}
           rows={3}
-          style={{ ...inputStyle, resize: 'vertical', minHeight: 64 }}
+          className="ss-input"
         />
       </div>
 
       {error && (
-        <div
-          style={{
-            color: 'oklch(52% 0.18 25)',
-            fontSize: 13,
-            background: 'oklch(96% 0.04 25)',
-            padding: '8px 12px',
-            borderRadius: 6,
-          }}
-        >
+        <p className="ss-error" role="alert">
           {error}
-        </div>
+        </p>
       )}
 
-      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 4 }}>
-        <button type="button" onClick={onCancel} style={secondaryBtnStyle}>
+      <div className="ss-row ts-end">
+        <button type="button" onClick={onCancel} className="ss-btn">
           Cancel
         </button>
-        <button type="submit" className="primary" disabled={busy} style={primaryBtnStyle}>
+        <button type="submit" className="ss-btn ss-btn-primary" disabled={busy}>
           {busy ? '…' : 'Create trip'}
         </button>
       </div>
     </form>
   );
 }
-
-const primaryBtnStyle: React.CSSProperties = {
-  padding: '9px 16px',
-  borderRadius: 8,
-  border: 'none',
-  background: 'var(--accent)',
-  color: '#fff',
-  fontWeight: 700,
-  fontSize: 13.5,
-  cursor: 'pointer',
-};
-
-const secondaryBtnStyle: React.CSSProperties = {
-  padding: '9px 16px',
-  borderRadius: 8,
-  border: '1.5px solid var(--border)',
-  background: 'transparent',
-  color: 'var(--text-muted)',
-  fontWeight: 600,
-  fontSize: 13.5,
-  cursor: 'pointer',
-};
-
-const emptyStyle: React.CSSProperties = {
-  background: 'var(--surface)',
-  border: '1.5px dashed var(--border)',
-  borderRadius: 12,
-  padding: 32,
-  textAlign: 'center',
-  color: 'var(--text-muted)',
-};

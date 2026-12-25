@@ -23,97 +23,30 @@ export function PreviewTab({ state }: { state: EditorState }): JSX.Element {
   };
 
   return (
-    <div style={{ height: '100%', overflowY: 'auto', background: 'oklch(98% 0.01 75)' }}>
-      <div
-        className="preview-toolbar no-print"
-        style={{
-          display: 'flex',
-          gap: 8,
-          alignItems: 'center',
-          padding: '12px 18px',
-          borderBottom: '1px solid var(--border)',
-          background: 'var(--surface)',
-          position: 'sticky',
-          top: 0,
-          zIndex: 5,
-        }}
-      >
-        <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>Layout:</span>
-        {(['per-day', 'condensed'] as const).map((m) => (
-          <button
-            key={m}
-            onClick={() => setMode(m)}
-            style={{
-              padding: '5px 12px',
-              borderRadius: 16,
-              fontSize: 12,
-              fontWeight: 600,
-              cursor: 'pointer',
-              border: '1.5px solid',
-              borderColor: mode === m ? 'var(--accent)' : 'var(--border)',
-              background: mode === m ? 'oklch(97% 0.02 75)' : 'transparent',
-              color: mode === m ? 'var(--accent)' : 'var(--text-muted)',
-            }}
-          >
-            {m === 'per-day' ? '📄 Per-day pages' : '📋 Condensed'}
-          </button>
-        ))}
-        <div style={{ flex: 1 }} />
-        <button
-          onClick={print}
-          style={{
-            padding: '6px 14px',
-            borderRadius: 8,
-            border: 'none',
-            background: 'var(--accent)',
-            color: '#fff',
-            fontSize: 13,
-            fontWeight: 700,
-            cursor: 'pointer',
-          }}
-        >
-          🖨 Print
+    <div className="ts-flush">
+      <div className="preview-toolbar no-print ss-row ts-toolbar">
+        <span className="ss-label">Layout:</span>
+        <div className="ss-seg" role="group" aria-label="Layout">
+          {(['per-day', 'condensed'] as const).map((m) => (
+            <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>
+              {m === 'per-day' ? 'Per-day pages' : 'Condensed'}
+            </button>
+          ))}
+        </div>
+        <div className="ts-grow" />
+        <button onClick={print} className="ss-btn ss-btn-primary ss-btn-sm">
+          Print
         </button>
       </div>
 
-      <div
-        className="preview-page"
-        data-mode={mode}
-        style={{ padding: '24px 36px', maxWidth: 760, margin: '0 auto' }}
-      >
-        <header style={{ marginBottom: 28 }}>
-          <h1
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontSize: 32,
-              fontWeight: 700,
-              letterSpacing: '-0.03em',
-              margin: 0,
-              lineHeight: 1.1,
-            }}
-          >
-            {trip.name}
-          </h1>
-          <div style={{ marginTop: 8, color: 'var(--text-muted)', fontSize: 13.5 }}>
+      <div data-mode={mode} className="preview-page ts-preview">
+        <header className="ts-block">
+          <h1>{trip.name}</h1>
+          <div className="ss-muted ss-small">
             {trip.start_date} → {trip.end_date}
             {trip.destination && <> · {trip.destination}</>}
           </div>
-          {trip.goals && (
-            <div
-              style={{
-                marginTop: 12,
-                padding: '10px 14px',
-                borderRadius: 8,
-                background: 'oklch(96% 0.02 75)',
-                fontSize: 13,
-                lineHeight: 1.5,
-                fontStyle: 'italic',
-                color: 'var(--text)',
-              }}
-            >
-              {trip.goals}
-            </div>
-          )}
+          {trip.goals && <div className="ts-note-box ts-italic ts-block">{trip.goals}</div>}
         </header>
 
         {days.map((day, i) => (
@@ -136,56 +69,25 @@ function DaySection({
   const dateObj = new Date(day.date + 'T12:00:00');
   return (
     <section
-      className="preview-day"
+      className="preview-day ts-day"
       data-mode={mode}
-      style={{
-        marginBottom: 28,
-        // per-day mode forces a page break after each day on print
-        breakAfter: mode === 'per-day' ? 'page' : undefined,
-      }}
+      style={{ breakAfter: mode === 'per-day' ? 'page' : undefined }}
     >
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'baseline',
-          gap: 12,
-          marginBottom: 12,
-          paddingBottom: 8,
-          borderBottom: '2px solid var(--text)',
-        }}
-      >
-        <span
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontSize: 22,
-            fontWeight: 700,
-            letterSpacing: '-0.02em',
-          }}
-        >
-          Day {dayIndex + 1}
-        </span>
-        <span style={{ fontSize: 14, color: 'var(--text-muted)' }}>
+      <div className="ss-row ts-preview-head">
+        <span className="ts-h2">Day {dayIndex + 1}</span>
+        <span className="ss-muted">
           {dateObj.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
         </span>
-        <div style={{ flex: 1 }} />
-        <span
-          style={{
-            fontSize: 11,
-            color: 'var(--text-muted)',
-            textTransform: 'uppercase',
-            letterSpacing: '0.06em',
-          }}
-        >
+        <div className="ts-grow" />
+        <span className="ss-muted ss-small">
           {day.items.length} {day.items.length === 1 ? 'item' : 'items'}
         </span>
       </div>
 
       {day.items.length === 0 ? (
-        <div style={{ fontSize: 13, color: 'var(--text-muted)', fontStyle: 'italic' }}>
-          (open day)
-        </div>
+        <div className="ss-muted ss-small ts-italic">(open day)</div>
       ) : (
-        <div style={{ display: 'grid', gap: 10 }}>
+        <div className="ss-stack">
           {day.items.map((item) => (
             <PreviewItem key={item.id} item={item} />
           ))}
@@ -199,48 +101,12 @@ function PreviewItem({ item }: { item: Item }): JSX.Element {
   const time = formatTime(item);
   const detail = formatDetail(item);
   return (
-    <div
-      style={{
-        display: 'grid',
-        gridTemplateColumns: '90px 1fr',
-        gap: 14,
-        padding: '6px 0',
-        alignItems: 'baseline',
-      }}
-    >
-      <div
-        style={{
-          fontSize: 12,
-          color: 'var(--text-muted)',
-          fontVariantNumeric: 'tabular-nums',
-          fontWeight: 600,
-          whiteSpace: 'nowrap',
-        }}
-      >
-        {time}
-      </div>
+    <div className="ts-preview-item">
+      <div className="ss-muted ss-small ts-when">{time}</div>
       <div>
-        <div style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.3 }}>{detail.primary}</div>
-        {detail.secondary && (
-          <div
-            style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 2, lineHeight: 1.4 }}
-          >
-            {detail.secondary}
-          </div>
-        )}
-        {item.notes && (
-          <div
-            style={{
-              fontSize: 11.5,
-              color: 'var(--text-muted)',
-              marginTop: 4,
-              fontStyle: 'italic',
-              lineHeight: 1.4,
-            }}
-          >
-            {item.notes}
-          </div>
-        )}
+        <div className="ts-strong">{detail.primary}</div>
+        {detail.secondary && <div className="ss-muted ss-small">{detail.secondary}</div>}
+        {item.notes && <div className="ss-muted ss-small ts-italic">{item.notes}</div>}
       </div>
     </div>
   );

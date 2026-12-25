@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { api, type Participant } from '../api.js';
+import { cssVars } from './shared.js';
+import { Icon } from 'stylesheet/react';
 
 /**
  * Trip-level participant manager — a row of colored chips with a "+"
@@ -38,7 +40,7 @@ export function ParticipantRibbon({
   };
 
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 5, position: 'relative' }}>
+    <div className="ts-people">
       {participants.map((p) => (
         <button
           key={p.id}
@@ -46,12 +48,9 @@ export function ParticipantRibbon({
           title={
             filter === p.id ? `${p.display_name} (timeline shows only their items)` : p.display_name
           }
-          style={{
-            ...chipStyle(p.color_hue),
-            ...(filter === p.id && {
-              boxShadow: `0 0 0 2px var(--bg), 0 0 0 4px oklch(58% 0.14 ${p.color_hue ?? 200})`,
-            }),
-          }}
+          className="ts-person"
+          data-on={filter === p.id ? '' : undefined}
+          style={cssVars({ '--hue': p.color_hue ?? 200 })}
         >
           {initials(p.display_name)}
         </button>
@@ -70,34 +69,16 @@ export function ParticipantRibbon({
             }
           }}
           placeholder="Name"
-          style={{
-            padding: '5px 10px',
-            borderRadius: 14,
-            border: '1.5px dashed var(--border)',
-            background: 'transparent',
-            fontSize: 12,
-            width: 90,
-          }}
+          className="ss-input ts-person-name"
         />
       ) : (
         <button
           onClick={() => setAdding(true)}
           title="Add a participant"
-          style={{
-            width: 28,
-            height: 28,
-            borderRadius: 14,
-            border: '1.5px dashed var(--border)',
-            background: 'transparent',
-            color: 'var(--text-muted)',
-            fontSize: 14,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
+          aria-label="Add a participant"
+          className="ss-btn ss-btn-sm ts-person-add"
         >
-          +
+          <Icon name="plus" size={15} />
         </button>
       )}
       {editing && (
@@ -152,36 +133,9 @@ function ParticipantEditPopover({
   };
 
   return (
-    <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 400 }}>
-      <div
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          position: 'absolute',
-          top: 60,
-          left: '50%',
-          transform: 'translateX(-50%)',
-          background: 'var(--surface)',
-          border: '1px solid var(--border)',
-          borderRadius: 10,
-          padding: 14,
-          width: 260,
-          boxShadow: '0 8px 24px oklch(20% 0.04 65 / 0.18)',
-          display: 'grid',
-          gap: 10,
-          fontSize: 12,
-        }}
-      >
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          style={{
-            padding: '6px 10px',
-            borderRadius: 6,
-            fontSize: 13,
-            border: '1.5px solid var(--border)',
-            background: 'var(--bg)',
-          }}
-        />
+    <div onClick={onClose} className="ts-catcher">
+      <div onClick={(e) => e.stopPropagation()} className="ss-panel ts-edit-person">
+        <input value={name} onChange={(e) => setName(e.target.value)} className="ss-input" />
         <input
           type="range"
           min={0}
@@ -189,33 +143,32 @@ function ParticipantEditPopover({
           step={5}
           value={hue}
           onChange={(e) => setHue(Number(e.target.value))}
-          style={{ width: '100%' }}
         />
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <div style={chipStyle(hue)}>{initials(name)}</div>
-          <span style={{ color: 'var(--text-muted)' }}>preview</span>
+        <div className="ss-row">
+          <div className="ts-person" style={cssVars({ '--hue': hue })}>
+            {initials(name)}
+          </div>
+          <span className="ss-muted ss-small">preview</span>
         </div>
-        <button onClick={() => onFilter(!filtered)} style={secondaryBtn}>
+        <button onClick={() => onFilter(!filtered)} className="ss-btn ss-btn-sm ts-left">
           {filtered
             ? 'Show everyone on the timeline'
             : `Show only ${participant.display_name}'s items`}
         </button>
-        <div style={{ display: 'flex', gap: 6 }}>
-          <button onClick={() => void save()} style={primaryBtn}>
+        <div className="ss-row">
+          <button onClick={() => void save()} className="ss-btn ss-btn-sm ss-btn-primary">
             Save
           </button>
           <button
             onClick={() => void remove()}
-            style={{
-              ...secondaryBtn,
-              color: confirmDel ? 'oklch(52% 0.18 25)' : 'var(--text-muted)',
-              borderColor: confirmDel ? 'oklch(52% 0.18 25)' : 'var(--border)',
-            }}
+            className={
+              confirmDel ? 'ss-btn ss-btn-sm ss-btn-delete' : 'ss-btn ss-btn-sm ss-btn-danger'
+            }
           >
             {confirmDel ? 'Click again' : 'Remove'}
           </button>
-          <div style={{ flex: 1 }} />
-          <button onClick={onClose} style={secondaryBtn}>
+          <div className="ts-grow" />
+          <button onClick={onClose} className="ss-btn ss-btn-sm ss-btn-ghost">
             Cancel
           </button>
         </div>
@@ -228,42 +181,3 @@ function initials(name: string): string {
   const parts = name.trim().split(/\s+/);
   return ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toUpperCase();
 }
-
-function chipStyle(hue: number | null): React.CSSProperties {
-  const h = hue ?? 200;
-  return {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    border: 'none',
-    background: `oklch(72% 0.13 ${h})`,
-    color: '#fff',
-    fontSize: 11,
-    fontWeight: 700,
-    cursor: 'pointer',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    letterSpacing: '0.02em',
-  };
-}
-
-const primaryBtn: React.CSSProperties = {
-  padding: '6px 12px',
-  borderRadius: 6,
-  border: 'none',
-  background: 'var(--accent)',
-  color: '#fff',
-  fontWeight: 600,
-  cursor: 'pointer',
-  fontSize: 12,
-};
-const secondaryBtn: React.CSSProperties = {
-  padding: '6px 12px',
-  borderRadius: 6,
-  border: '1.5px solid var(--border)',
-  background: 'transparent',
-  color: 'var(--text-muted)',
-  cursor: 'pointer',
-  fontSize: 12,
-};

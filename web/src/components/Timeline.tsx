@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Item, Participant } from '../api.js';
-import { Avatar, KIND_META, TypeDot, TypePill, type Day } from './shared.js';
+import { Avatar, Svg, TypeDot, TypePill, cssVars, type Day } from './shared.js';
+import { Icon } from 'stylesheet/react';
 import type { EditorState } from './editor-state.js';
 import { dropIndex } from './reorder.js';
 import { useToast } from './Toast.js';
@@ -20,48 +21,14 @@ export function Timeline({ state }: { state: EditorState }): JSX.Element {
   }, [scrollTargetId]);
 
   return (
-    <div
-      ref={containerRef}
-      style={{
-        height: '100%',
-        overflowY: 'auto',
-        padding: '16px 20px 80px',
-        boxSizing: 'border-box',
-        position: 'relative',
-      }}
-    >
+    <div ref={containerRef} className="ts-timeline">
       {filteredTo && (
-        <div
-          role="status"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            marginBottom: 14,
-            padding: '8px 12px',
-            borderRadius: 8,
-            border: `1.5px solid oklch(58% 0.14 ${filteredTo.color_hue ?? 200})`,
-            background: `oklch(97% 0.03 ${filteredTo.color_hue ?? 200})`,
-            fontSize: 12.5,
-            color: 'var(--text)',
-          }}
-        >
-          <span style={{ flex: 1 }}>
+        <div role="status" className="ss-banner ss-info ts-banner">
+          <Icon name="info" />
+          <p className="ts-grow">
             Showing {filteredTo.display_name}&apos;s items and the ones for everyone.
-          </span>
-          <button
-            onClick={() => setParticipantFilter(null)}
-            style={{
-              padding: '4px 10px',
-              borderRadius: 6,
-              border: '1.5px solid var(--border)',
-              background: 'var(--surface)',
-              color: 'var(--text)',
-              fontSize: 12,
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
-          >
+          </p>
+          <button onClick={() => setParticipantFilter(null)} className="ss-btn ss-btn-sm">
             Show everyone
           </button>
         </div>
@@ -69,29 +36,10 @@ export function Timeline({ state }: { state: EditorState }): JSX.Element {
       {days.map((d, i) => (
         <DaySection key={d.date} day={d} dayIndex={i} state={state} />
       ))}
-      <div style={{ textAlign: 'center', paddingTop: 4 }}>
-        <button
-          onClick={() => void addDay()}
-          style={{
-            padding: '8px 20px',
-            borderRadius: 16,
-            border: '2px dashed var(--border)',
-            background: 'transparent',
-            color: 'var(--text-muted)',
-            fontSize: 12.5,
-            cursor: 'pointer',
-            transition: 'all 0.15s',
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.borderColor = 'var(--accent)';
-            e.currentTarget.style.color = 'var(--accent)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.borderColor = 'var(--border)';
-            e.currentTarget.style.color = 'var(--text-muted)';
-          }}
-        >
-          + Add Day
+      <div className="ss-row ts-centered">
+        <button onClick={() => void addDay()} className="ss-btn">
+          <Icon name="plus" />
+          Add Day
         </button>
       </div>
       <DuplicateOverlay state={state} />
@@ -157,92 +105,23 @@ function DaySection({
   const dateObj = new Date(day.date + 'T12:00:00');
 
   return (
-    <div style={{ marginBottom: 28 }} data-day-date={day.date}>
+    <div className="ts-day" data-day-date={day.date}>
       {/* Sticky day header */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          marginBottom: 12,
-          paddingBottom: 10,
-          borderBottom: '1px solid var(--border)',
-          position: 'sticky',
-          top: 0,
-          background: 'var(--bg)',
-          zIndex: 10,
-          paddingTop: 6,
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            width: 44,
-            height: 44,
-            background: 'var(--accent)',
-            borderRadius: 10,
-            justifyContent: 'center',
-            flexShrink: 0,
-          }}
-        >
-          <span
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontSize: 20,
-              fontWeight: 700,
-              color: '#fff',
-              lineHeight: 1,
-            }}
-          >
-            {dateObj.getDate()}
-          </span>
-          <span
-            style={{
-              fontSize: 9,
-              color: 'rgba(255,255,255,0.75)',
-              fontWeight: 700,
-              letterSpacing: '0.08em',
-              textTransform: 'uppercase',
-            }}
-          >
-            {dateObj.toLocaleDateString('en-US', { month: 'short' })}
-          </span>
+      <div className="ts-dayhead">
+        <div className="ts-datetile">
+          <span>{dateObj.getDate()}</span>
+          <span>{dateObj.toLocaleDateString('en-US', { month: 'short' })}</span>
         </div>
-        <div style={{ flex: 1 }}>
-          <div
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontSize: 17,
-              fontWeight: 600,
-              color: 'var(--text)',
-              letterSpacing: '-0.02em',
-              display: 'flex',
-              alignItems: 'baseline',
-              gap: 8,
-            }}
-          >
+        <div className="ts-grow">
+          <div className="ss-row ts-h3">
             {dateObj.toLocaleDateString('en-US', { weekday: 'long' })}
             {day.dominant_tz && (
-              <span
-                title={day.dominant_tz}
-                style={{
-                  fontSize: 10,
-                  fontWeight: 700,
-                  letterSpacing: '0.05em',
-                  textTransform: 'uppercase',
-                  padding: '2px 7px',
-                  borderRadius: 10,
-                  background: 'oklch(95% 0.04 220)',
-                  color: 'oklch(40% 0.1 220)',
-                }}
-              >
+              <span title={day.dominant_tz} className="ss-tag">
                 {shortTz(day.dominant_tz)}
               </span>
             )}
           </div>
-          <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }}>
+          <div className="ss-muted ss-small">
             {(() => {
               const real = day.items.filter((it) => !it._arrivalShadow && !it._checkInOpen);
               return `Day ${dayIndex + 1} · ${real.length} ${real.length === 1 ? 'item' : 'items'}`;
@@ -254,42 +133,18 @@ function DaySection({
             openAdd(day.date);
             setRightTab('event');
           }}
-          style={{
-            padding: '5px 12px',
-            borderRadius: 16,
-            border: '1.5px solid var(--border)',
-            background: 'transparent',
-            fontSize: 12,
-            color: 'var(--text-muted)',
-            cursor: 'pointer',
-            fontWeight: 500,
-            transition: 'all 0.15s',
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.borderColor = 'var(--accent)';
-            e.currentTarget.style.color = 'var(--accent)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.borderColor = 'var(--border)';
-            e.currentTarget.style.color = 'var(--text-muted)';
-          }}
+          className="ss-btn ss-btn-sm"
         >
-          + Add
+          <Icon name="plus" size={15} />
+          Add
         </button>
         <button
           onClick={() => setConfirmDelete(true)}
           title="Delete this day"
-          style={{
-            padding: '5px 9px',
-            borderRadius: 16,
-            border: '1.5px solid var(--border)',
-            background: 'transparent',
-            fontSize: 12,
-            color: 'var(--text-muted)',
-            cursor: 'pointer',
-          }}
+          aria-label="Delete this day"
+          className="ss-btn ss-btn-sm ts-x"
         >
-          ×
+          <Icon name="close" size={14} />
         </button>
       </div>
       {confirmDelete && (
@@ -305,7 +160,7 @@ function DaySection({
 
       <WarningBanner warnings={day.warnings} dayDate={day.date} tripId={state.trip.id} />
 
-      <div style={{ position: 'relative' }}>
+      <div>
         {/*
           "Empty" for the cover-banner gates means no real items — synthetic
           markers (arrival shadows, online check-in pills) don't count.
@@ -318,19 +173,8 @@ function DaySection({
           <div
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => handleDrop(e, 0)}
-            style={{
-              padding: '16px 18px',
-              borderRadius: 10,
-              background: `oklch(96% 0.04 ${KIND_META.transit.hue})`,
-              border: `1.5px dashed oklch(72% 0.10 ${KIND_META.transit.hue})`,
-              color: `oklch(38% 0.12 ${KIND_META.transit.hue})`,
-              fontSize: 13,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 10,
-            }}
+            className="ts-cover"
           >
-            <span style={{ fontSize: 18 }}>✈</span>
             <span>
               <strong>In transit</strong> — {day.transit_over.title} continues through this day.
             </span>
@@ -340,19 +184,8 @@ function DaySection({
           <div
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => handleDrop(e, 0)}
-            style={{
-              padding: '16px 18px',
-              borderRadius: 10,
-              background: `oklch(96% 0.04 ${KIND_META.package.hue})`,
-              border: `1.5px dashed oklch(72% 0.10 ${KIND_META.package.hue})`,
-              color: `oklch(38% 0.12 ${KIND_META.package.hue})`,
-              fontSize: 13,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 10,
-            }}
+            className="ts-cover"
           >
-            <span style={{ fontSize: 18 }}>{KIND_META.package.icon}</span>
             <span>
               <strong>{day.package_over.title}</strong> — continues through this day.
             </span>
@@ -361,14 +194,7 @@ function DaySection({
           <div
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => handleDrop(e, 0)}
-            style={{
-              padding: 16,
-              border: '2px dashed var(--border)',
-              borderRadius: 10,
-              textAlign: 'center',
-              color: 'var(--text-muted)',
-              fontSize: 12.5,
-            }}
+            className="ts-cover ts-drop"
           >
             Drop items here or add one
           </div>
@@ -409,28 +235,18 @@ function DaySection({
                     />
                   )}
                   {isParallel ? (
-                    <div
-                      style={{ display: 'flex', gap: 8, marginBottom: 8, alignItems: 'stretch' }}
-                    >
+                    <div className="ts-parallel">
                       {row.map((item) => {
                         const idx = dropIndex(day.items, item);
                         return (
                           <div
                             key={item.id}
-                            style={{ flex: 1, minWidth: 0, position: 'relative' }}
+                            className="ts-cell"
                             onDragOver={(e) => handleDragOver(e, item.id)}
                             onDrop={(e) => handleDrop(e, idx)}
                           >
                             {dragState.overId === item.id && dragState.draggingId !== item.id && (
-                              <div
-                                style={{
-                                  height: 3,
-                                  background: 'var(--accent)',
-                                  borderRadius: 2,
-                                  marginBottom: 6,
-                                  opacity: 0.7,
-                                }}
-                              />
+                              <div className="ts-dropline" />
                             )}
                             <ItemCard
                               item={item}
@@ -452,20 +268,12 @@ function DaySection({
                       return (
                         <div
                           key={item.id}
-                          style={{ position: 'relative', marginBottom: 8 }}
+                          className="ts-cell"
                           onDragOver={(e) => handleDragOver(e, item.id)}
                           onDrop={(e) => handleDrop(e, idx)}
                         >
                           {dragState.overId === item.id && dragState.draggingId !== item.id && (
-                            <div
-                              style={{
-                                height: 3,
-                                background: 'var(--accent)',
-                                borderRadius: 2,
-                                marginBottom: 6,
-                                opacity: 0.7,
-                              }}
-                            />
+                            <div className="ts-dropline" />
                           )}
                           <ItemCard
                             item={item}
@@ -514,26 +322,9 @@ function LodgingFooter({ lodging, onClick }: { lodging: Item; onClick: () => voi
     lodging.location ??
     lodging.title;
   return (
-    <div
-      onClick={onClick}
-      style={{
-        marginTop: 8,
-        padding: '8px 14px',
-        borderRadius: 8,
-        display: 'flex',
-        alignItems: 'center',
-        gap: 10,
-        cursor: 'pointer',
-        fontSize: 12,
-        color: 'var(--text-muted)',
-        background: 'oklch(98% 0.01 250)',
-        border: '1px solid var(--border)',
-        fontStyle: 'italic',
-      }}
-    >
-      <span style={{ fontSize: 14, fontStyle: 'normal' }}>🌙</span>
+    <div onClick={onClick} className="ts-lodging">
       <span>
-        <span style={{ fontWeight: 600, fontStyle: 'normal' }}>Tonight</span> · {property}
+        <span className="ts-strong">Tonight</span> · {property}
       </span>
     </div>
   );
@@ -549,65 +340,22 @@ function DeleteDayPrompt({
   onConfirm: (mode: 'shift' | 'leave') => void | Promise<void>;
 }): JSX.Element {
   return (
-    <div
-      style={{
-        margin: '0 0 10px 0',
-        background: 'oklch(98% 0.04 25)',
-        border: '1px solid oklch(86% 0.06 25)',
-        borderLeft: '3px solid oklch(58% 0.16 25)',
-        borderRadius: 8,
-        padding: '10px 12px',
-      }}
-    >
-      <div style={{ fontSize: 13, color: 'oklch(35% 0.12 25)', marginBottom: 8 }}>
+    <div className="ss-banner ss-bad ts-banner">
+      <div className="ts-strong">
         {(() => {
           const realCount = day.items.filter((it) => !it._arrivalShadow && !it._checkInOpen).length;
           return `Delete this day?${realCount > 0 ? ` ${realCount} item${realCount === 1 ? '' : 's'} will be removed.` : ''}`;
         })()}
       </div>
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-        <button
-          onClick={() => void onConfirm('shift')}
-          style={{
-            padding: '5px 10px',
-            borderRadius: 6,
-            border: 'none',
-            background: 'oklch(58% 0.16 25)',
-            color: '#fff',
-            fontSize: 12,
-            fontWeight: 600,
-            cursor: 'pointer',
-          }}
-        >
+      <div className="ss-row ts-full">
+        <button onClick={() => void onConfirm('shift')} className="ss-btn ss-btn-sm ss-btn-delete">
           Delete & shift later days back
         </button>
-        <button
-          onClick={() => void onConfirm('leave')}
-          style={{
-            padding: '5px 10px',
-            borderRadius: 6,
-            border: '1.5px solid var(--border)',
-            background: 'transparent',
-            fontSize: 12,
-            color: 'var(--text-muted)',
-            cursor: 'pointer',
-          }}
-        >
+        <button onClick={() => void onConfirm('leave')} className="ss-btn ss-btn-sm ss-btn-danger">
           Delete, leave gap
         </button>
-        <div style={{ flex: 1 }} />
-        <button
-          onClick={onCancel}
-          style={{
-            padding: '5px 10px',
-            borderRadius: 6,
-            border: 'none',
-            background: 'transparent',
-            fontSize: 12,
-            color: 'var(--text-muted)',
-            cursor: 'pointer',
-          }}
-        >
+        <div className="ts-grow" />
+        <button onClick={onCancel} className="ss-btn ss-btn-sm ss-btn-ghost">
           Cancel
         </button>
       </div>
@@ -809,8 +557,8 @@ function smartDisplay(item: Item): { primary: string; secondary: string | null }
     const tail = [
       operator,
       endDate ? `through ${endDate}` : null,
-      includesLodging ? '🛏 lodging' : null,
-      includesMeals === 'yes' ? '🍽 all meals' : includesMeals === 'some' ? '🍽 some meals' : null,
+      includesLodging ? 'lodging' : null,
+      includesMeals === 'yes' ? 'all meals' : includesMeals === 'some' ? 'some meals' : null,
     ]
       .filter(Boolean)
       .join(' · ');
@@ -823,7 +571,7 @@ function smartDisplay(item: Item): { primary: string; secondary: string | null }
     const price = get('price');
     const dur = get('duration_min');
     const primary = venue ?? item.title;
-    const tail = [ticket === 'yes' ? '🎟 ticket' : null, price, dur ? `${dur} min` : null]
+    const tail = [ticket === 'yes' ? 'ticket' : null, price, dur ? `${dur} min` : null]
       .filter(Boolean)
       .join(' · ');
     return { primary, secondary: tail || get('address') || item.location };
@@ -974,20 +722,7 @@ function GapPill({ minutes, label }: { minutes: number; label: string }): JSX.El
       ? `${Math.floor(minutes / 60)}h${minutes % 60 ? ` ${minutes % 60}m` : ''}`
       : `${minutes}m`;
   return (
-    <div
-      title={label}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 8,
-        padding: '2px 0 6px 14px',
-        color: 'var(--text-muted)',
-        fontSize: 10.5,
-        fontWeight: 500,
-        letterSpacing: '0.04em',
-      }}
-    >
-      <div style={{ width: 1, height: 12, background: 'var(--border)' }} />
+    <div title={label} className="ts-gap">
       <span>{text} between</span>
     </div>
   );
@@ -995,22 +730,8 @@ function GapPill({ minutes, label }: { minutes: number; label: string }): JSX.El
 
 function AnytimeDivider(): JSX.Element {
   return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 8,
-        margin: '14px 0 8px',
-        color: 'var(--text-muted)',
-        fontSize: 10.5,
-        fontWeight: 700,
-        letterSpacing: '0.08em',
-        textTransform: 'uppercase',
-      }}
-    >
-      <div style={{ flex: 1, height: 1, background: 'var(--border)' }} />
+    <div className="ts-rule">
       <span>Anytime</span>
-      <div style={{ flex: 1, height: 1, background: 'var(--border)' }} />
     </div>
   );
 }
@@ -1051,22 +772,11 @@ function WarningBanner({
 
   if (warnings.length === 0 || dismissed) return null;
   return (
-    <div
-      style={{
-        margin: '0 0 10px 0',
-        background: 'oklch(98% 0.04 72)',
-        border: '1px solid oklch(84% 0.08 68)',
-        borderLeft: '3px solid oklch(62% 0.13 62)',
-        borderRadius: 8,
-        padding: '9px 12px 9px 14px',
-        display: 'flex',
-        gap: 10,
-        alignItems: 'flex-start',
-      }}
-    >
-      <div style={{ flex: 1 }}>
+    <div className="ss-banner ss-warn ts-banner ts-nowrap ts-top">
+      <Icon name="bell" />
+      <div className="ts-grow">
         {warnings.map((w, i) => (
-          <div key={i} style={{ fontSize: 12, color: 'oklch(40% 0.1 62)', lineHeight: 1.5 }}>
+          <div key={i} className="ss-small">
             {i === 0 ? '' : '· '}
             {w}
           </div>
@@ -1081,17 +791,10 @@ function WarningBanner({
           }
           setDismissed(true);
         }}
-        style={{
-          background: 'none',
-          border: 'none',
-          cursor: 'pointer',
-          color: 'oklch(65% 0.08 65)',
-          fontSize: 16,
-          lineHeight: 1,
-          padding: '0 2px',
-        }}
+        className="ss-btn ss-btn-sm ss-btn-ghost ts-x"
+        aria-label="Dismiss"
       >
-        ×
+        <Icon name="close" size={14} />
       </button>
     </div>
   );
@@ -1115,97 +818,29 @@ function ItemCard({
   if (item._checkInOpen) {
     const { primary } = smartDisplay(item);
     return (
-      <div
-        onClick={() => state.selectItem(item._parentItemId ?? item.id)}
-        style={{
-          borderRadius: 999,
-          padding: '5px 12px',
-          background: 'oklch(96% 0.015 220)',
-          border: '1px dashed oklch(72% 0.08 220)',
-          color: 'oklch(38% 0.10 220)',
-          cursor: 'pointer',
-          fontSize: 11.5,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          alignSelf: 'flex-start',
-          maxWidth: '100%',
-        }}
-      >
-        <span style={{ fontSize: 13 }}>🛫</span>
-        <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>
-          {item.start_time}
-        </span>
-        <span
-          style={{ opacity: 0.85, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis' }}
-        >
-          {primary}
-        </span>
+      <div onClick={() => state.selectItem(item._parentItemId ?? item.id)} className="ts-checkin">
+        <span className="ts-strong">{item.start_time}</span>
+        <span className="ts-ellipsis">{primary}</span>
       </div>
     );
   }
 
   // Arrival shadows are read-only markers — clicking opens the original item.
   if (item._arrivalShadow) {
-    const { hue } = KIND_META[item.kind];
     const { primary, secondary } = smartDisplay(item);
     return (
-      <div
-        onClick={() => state.selectItem(item.id)}
-        style={{
-          borderRadius: 10,
-          padding: '8px 14px',
-          background: `oklch(97% 0.02 ${hue})`,
-          border: `1.5px dashed oklch(68% 0.1 ${hue})`,
-          cursor: 'pointer',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span
-            style={{
-              fontSize: 12,
-              fontWeight: 600,
-              color: 'var(--text-muted)',
-              minWidth: 44,
-              textAlign: 'center',
-              fontVariantNumeric: 'tabular-nums',
-            }}
-          >
+      <div onClick={() => state.selectItem(item.id)} className="ts-shadow">
+        <div className="ss-row ts-nowrap ts-top">
+          <span className="ts-time">
             {item.start_time ?? '—'}
-            {item.tz && item.tz !== dayTz && (
-              <span
-                style={{
-                  display: 'block',
-                  fontSize: 9,
-                  color: 'oklch(40% 0.1 220)',
-                  fontWeight: 700,
-                }}
-              >
-                {shortTz(item.tz)}
-              </span>
-            )}
+            {item.tz && item.tz !== dayTz && <span>{shortTz(item.tz)}</span>}
           </span>
-          <div style={{ flex: 1 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <TypeDot kind={item.kind} size={7} />
-              <span
-                style={{
-                  fontSize: 13.5,
-                  fontWeight: 600,
-                  color: `oklch(40% 0.12 ${hue})`,
-                  letterSpacing: '-0.02em',
-                }}
-              >
-                {primary}
-              </span>
+          <div className="ts-grow">
+            <div className="ts-title">
+              <TypeDot kind={item.kind} />
+              <span>{primary}</span>
             </div>
-            {secondary && (
-              <div
-                style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2, paddingLeft: 15 }}
-              >
-                {secondary}
-              </div>
-            )}
+            {secondary && <div className="ts-sub">{secondary}</div>}
           </div>
         </div>
       </div>
@@ -1226,7 +861,6 @@ function ItemCard({
   const isSelected = selectedItemId === item.id;
   const isFlying = flyingItemId === item.id;
   const isDimTarget = duplicatingId === item.id;
-  const { hue } = KIND_META[item.kind];
   const commentCount = commentCounts[item.id] ?? 0;
   const confirmed = !!item.confirmation;
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null);
@@ -1239,6 +873,17 @@ function ItemCard({
   return (
     <div
       data-item-id={item.id}
+      data-kind={item.kind}
+      className={[
+        'ss-panel ts-card',
+        duration ? 'ts-long' : '',
+        isSelected ? 'ts-selected' : '',
+        isDimTarget ? 'ts-moving' : '',
+        isDragging ? 'ts-dragging' : '',
+        isFlying ? 'ts-flying' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
       draggable
       {...dragHandlers}
       onClick={() => selectItem(isSelected ? null : item.id)}
@@ -1246,192 +891,52 @@ function ItemCard({
         e.preventDefault();
         setMenuPos({ x: e.clientX, y: e.clientY });
       }}
-      style={{
-        background: isSelected
-          ? `oklch(99% 0.015 ${hue})`
-          : isDimTarget
-            ? `oklch(99% 0.02 ${hue})`
-            : 'var(--surface)',
-        border: `1.5px solid ${isSelected ? `oklch(72% 0.1 ${hue})` : isDimTarget ? `oklch(68% 0.14 ${hue})` : 'var(--border)'}`,
-        borderLeft: duration ? `4px solid oklch(70% 0.12 ${hue})` : undefined,
-        borderRadius: 10,
-        padding: '11px 14px',
-        minHeight: 44 + heightBoost,
-        cursor: 'grab',
-        userSelect: 'none',
-        opacity: isDragging ? 0.3 : 1,
-        transform: isFlying ? 'translateX(12px) scale(1.02)' : 'none',
-        boxShadow: isDimTarget
-          ? `0 0 0 3px oklch(72% 0.14 ${hue} / 0.3), 0 6px 24px oklch(20% 0.04 65 / 0.12)`
-          : isSelected
-            ? `0 2px 12px oklch(60% 0.1 ${hue} / 0.1)`
-            : '0 1px 3px oklch(20% 0.02 65 / 0.05)',
-        transition: 'all 0.18s ease',
-        position: 'relative',
-        animation: isFlying ? 'fly-in 0.6s ease' : undefined,
-        display: 'flex',
-        flexDirection: 'column',
-      }}
+      style={{ minHeight: 44 + heightBoost }}
     >
-      {isDimTarget && (
-        <div
-          style={{
-            position: 'absolute',
-            top: -10,
-            right: 10,
-            background: `oklch(58% 0.14 ${hue})`,
-            color: '#fff',
-            fontSize: 10,
-            fontWeight: 700,
-            letterSpacing: '0.06em',
-            textTransform: 'uppercase',
-            padding: '2px 8px',
-            borderRadius: 4,
-          }}
-        >
-          Move me
-        </div>
-      )}
+      {isDimTarget && <div className="ss-tag ss-info ts-badge">Move me</div>}
 
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: 4,
-            flexShrink: 0,
-            paddingTop: 2,
-          }}
-        >
+      <div className="ss-row ts-nowrap ts-top">
+        <div>
           <span
             title={[flexLabel(item), item.tz].filter(Boolean).join(' · ') || undefined}
-            style={{
-              fontSize: 12,
-              fontWeight: 600,
-              color: 'var(--text-muted)',
-              letterSpacing: '-0.01em',
-              fontVariantNumeric: 'tabular-nums',
-              whiteSpace: 'nowrap',
-              textAlign: 'center',
-            }}
+            className="ts-time"
           >
             {flexPrefix(item)}
             {item.start_time ?? '—'}
-            {item.tz && item.tz !== dayTz && (
-              <span
-                style={{
-                  display: 'block',
-                  fontSize: 9,
-                  color: 'oklch(40% 0.1 220)',
-                  fontWeight: 700,
-                }}
-              >
-                {shortTz(item.tz)}
-              </span>
-            )}
+            {item.tz && item.tz !== dayTz && <span>{shortTz(item.tz)}</span>}
             {item.end_time && item.end_time !== item.start_time && (
-              <span
-                style={{
-                  display: 'block',
-                  fontSize: 10,
-                  color: 'var(--text-muted)',
-                  opacity: 0.75,
-                }}
-              >
+              <span>
                 –{item.end_time}
                 {(() => {
                   const n = dayOffset(item);
                   return n > 0 ? ` +${n}d` : '';
                 })()}
-                {item.end_tz && item.end_tz !== item.tz && (
-                  <span
-                    style={{
-                      display: 'block',
-                      fontSize: 9,
-                      color: 'oklch(40% 0.1 220)',
-                      fontWeight: 700,
-                    }}
-                  >
-                    {shortTz(item.end_tz)}
-                  </span>
-                )}
+                {item.end_tz && item.end_tz !== item.tz && <span>{shortTz(item.end_tz)}</span>}
               </span>
             )}
           </span>
         </div>
 
-        <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="ts-grow">
           {(() => {
             const { primary, secondary } = smartDisplay(item);
             return (
               <>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <TypeDot kind={item.kind} size={7} />
-                  <span
-                    style={{
-                      fontSize: 14,
-                      fontWeight: 600,
-                      color: 'var(--text)',
-                      letterSpacing: '-0.02em',
-                      lineHeight: 1.3,
-                      flex: 1,
-                      minWidth: 0,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {primary}
-                  </span>
+                <div className="ts-title">
+                  <TypeDot kind={item.kind} />
+                  <span className="ts-grow ts-ellipsis">{primary}</span>
                 </div>
-                {secondary && (
-                  <div
-                    style={{
-                      fontSize: 12,
-                      color: 'var(--text-muted)',
-                      marginTop: 3,
-                      paddingLeft: 15,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {secondary}
-                  </div>
-                )}
+                {secondary && <div className="ts-sub ts-ellipsis">{secondary}</div>}
               </>
             );
           })()}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexShrink: 0 }}>
-          {!confirmed && (
-            <div
-              title="Unconfirmed"
-              style={{ width: 6, height: 6, borderRadius: '50%', background: 'oklch(68% 0.14 65)' }}
-            />
-          )}
+        <div className="ss-row ts-nowrap">
+          {!confirmed && <div title="Unconfirmed" className="ts-unconfirmed" />}
           {commentCount > 0 && (
-            <span
-              style={{
-                fontSize: 11,
-                color: 'var(--text-muted)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 3,
-              }}
-            >
-              <svg
-                width="10"
-                height="10"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-              >
-                <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
-              </svg>
+            <span className="ts-count-comments">
+              <Svg d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" size={12} />
               {commentCount}
             </span>
           )}
@@ -1442,18 +947,12 @@ function ItemCard({
               rel="noreferrer"
               onClick={(e) => e.stopPropagation()}
               title="Open the source PDF this item came from"
-              style={{ color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center' }}
+              className="ts-iconlink"
             >
-              <svg
-                width="12"
-                height="12"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-              >
-                <path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48" />
-              </svg>
+              <Svg
+                d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"
+                size={14}
+              />
             </a>
           )}
           <Avatar name={item.created_by_name} userId={item.created_by} size={24} />
@@ -1461,32 +960,12 @@ function ItemCard({
       </div>
 
       {(duration != null || (item.participant_ids && item.participant_ids.length > 0)) && (
-        <div
-          style={{
-            marginTop: 'auto',
-            paddingTop: 6,
-            paddingLeft: 56,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-          }}
-        >
+        <div className="ts-meta">
           {(duration != null || item.end_time) && (
-            <div
-              style={{
-                fontSize: 10,
-                fontWeight: 600,
-                letterSpacing: '0.05em',
-                color: `oklch(48% 0.12 ${hue})`,
-                textTransform: 'uppercase',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-              }}
-            >
+            <div className="ss-row ts-strong">
               {duration != null && <span>{formatDuration(duration)}</span>}
               {item.end_time && (
-                <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>
+                <span className="ss-muted">
                   {duration != null ? '· ' : ''}ends {item.end_time}
                   {(() => {
                     const n = dayOffset(item);
@@ -1501,54 +980,20 @@ function ItemCard({
       )}
 
       {isSelected && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            marginTop: 10,
-            paddingTop: 8,
-            borderTop: '1px solid var(--border)',
-          }}
-        >
-          <TypePill kind={item.kind} small />
-          <div style={{ flex: 1 }} />
+        <div className="ts-actions">
+          <TypePill kind={item.kind} />
+          <div className="ts-grow" />
           <button
             onClick={(e) => {
               e.stopPropagation();
               void updateItem(item.id, { confirmation: confirmed ? null : 'confirmed' });
             }}
             title={confirmed ? 'Mark unconfirmed' : 'Mark confirmed'}
-            style={{
-              background: 'none',
-              border: 'none',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 4,
-              color: confirmed ? 'oklch(48% 0.12 160)' : 'var(--text-muted)',
-              fontSize: 11.5,
-              padding: '3px 6px',
-              borderRadius: 5,
-              transition: 'background 0.1s',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = 'var(--bg)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = 'none';
-            }}
+            className={
+              confirmed ? 'ss-btn ss-btn-sm ss-btn-ghost ts-good' : 'ss-btn ss-btn-sm ss-btn-ghost'
+            }
           >
-            <svg
-              width="12"
-              height="12"
-              viewBox="0 0 24 24"
-              fill={confirmed ? 'currentColor' : 'none'}
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
+            <Svg d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" size={14} />
             {confirmed ? 'Confirmed' : 'Unconfirmed'}
           </button>
           <button
@@ -1557,71 +1002,23 @@ function ItemCard({
               void duplicateItem(item.id);
             }}
             title="Duplicate"
-            style={{
-              background: 'none',
-              border: 'none',
-              cursor: 'pointer',
-              color: 'var(--text-muted)',
-              padding: '3px 6px',
-              borderRadius: 5,
-              display: 'flex',
-              alignItems: 'center',
-              transition: 'background 0.1s',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = 'var(--bg)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = 'none';
-            }}
+            aria-label="Duplicate"
+            className="ss-btn ss-btn-sm ss-btn-ghost ts-x"
           >
-            <svg
-              width="13"
-              height="13"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <rect x="9" y="9" width="13" height="13" rx="2" />
-              <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
-            </svg>
+            <Svg
+              d="M11 9h9a2 2 0 012 2v9a2 2 0 01-2 2h-9a2 2 0 01-2-2v-9a2 2 0 012-2zM5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"
+              size={14}
+            />
           </button>
           <button
             onClick={(e) => {
               e.stopPropagation();
               if (window.confirm('Delete this item?')) void deleteItem(item.id);
             }}
-            style={{
-              background: 'none',
-              border: 'none',
-              cursor: 'pointer',
-              color: 'var(--text-muted)',
-              padding: '3px 6px',
-              borderRadius: 5,
-              display: 'flex',
-              alignItems: 'center',
-              transition: 'background 0.1s',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = 'oklch(97% 0.04 15)';
-              e.currentTarget.style.color = 'oklch(52% 0.18 15)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = 'none';
-              e.currentTarget.style.color = 'var(--text-muted)';
-            }}
+            aria-label="Delete this item"
+            className="ss-btn ss-btn-sm ss-btn-danger ts-x"
           >
-            <svg
-              width="12"
-              height="12"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" />
-            </svg>
+            <Svg d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" size={14} />
           </button>
         </div>
       )}
@@ -1658,7 +1055,7 @@ function ParticipantDots({
   const attending = participants.filter((p) => ids.includes(p.id));
   if (attending.length === 0) return null;
   return (
-    <div style={{ display: 'flex', gap: 3, alignItems: 'center' }}>
+    <div className="ss-row">
       {attending.map((p) => {
         const hue = p.color_hue ?? 200;
         const initials = p.display_name
@@ -1671,20 +1068,8 @@ function ParticipantDots({
           <div
             key={p.id}
             title={p.display_name}
-            style={{
-              width: 18,
-              height: 18,
-              borderRadius: '50%',
-              background: `oklch(60% 0.14 ${hue})`,
-              color: '#fff',
-              fontSize: 8,
-              fontWeight: 700,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              letterSpacing: '-0.02em',
-              flexShrink: 0,
-            }}
+            className="ts-person"
+            style={cssVars({ '--hue': hue, '--size': '20px' })}
           >
             {initials}
           </div>
@@ -1715,38 +1100,20 @@ function ItemContextMenu({
         e.preventDefault();
         onClose();
       }}
-      style={{ position: 'fixed', inset: 0, zIndex: 500 }}
+      className="ts-catcher"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div
-        style={{
-          position: 'fixed',
-          top: y,
-          left: x,
-          zIndex: 501,
-          background: 'var(--surface)',
-          border: '1px solid var(--border)',
-          borderRadius: 8,
-          padding: 4,
-          minWidth: 160,
-          boxShadow: '0 8px 24px oklch(20% 0.04 65 / 0.18)',
-          fontSize: 13,
-        }}
-      >
-        <button onClick={onCopy} style={menuBtn}>
-          📋 Copy as text
+      <div className="ts-popover" style={{ top: y, left: Math.min(x, window.innerWidth - 200) }}>
+        <button onClick={onCopy} className="ss-btn ss-btn-ghost">
+          Copy as text
         </button>
         <button
           onClick={confirmingDel ? onDelete : () => setConfirmingDel(true)}
-          style={{
-            ...menuBtn,
-            color: confirmingDel ? 'oklch(52% 0.18 25)' : 'var(--text)',
-            fontWeight: confirmingDel ? 700 : 500,
-          }}
+          className={confirmingDel ? 'ss-btn ss-btn-delete' : 'ss-btn ss-btn-ghost'}
         >
-          {confirmingDel ? '🗑 Click again to delete' : '🗑 Delete'}
+          {confirmingDel ? 'Click again to delete' : 'Delete'}
         </button>
       </div>
     </div>
@@ -1778,90 +1145,19 @@ function itemAsText(item: Item): string {
   return lines.join('\n');
 }
 
-const menuBtn: React.CSSProperties = {
-  display: 'block',
-  width: '100%',
-  textAlign: 'left',
-  background: 'none',
-  border: 'none',
-  cursor: 'pointer',
-  padding: '7px 10px',
-  borderRadius: 5,
-  fontSize: 13,
-  color: 'var(--text)',
-};
-
 function DuplicateOverlay({ state }: { state: EditorState }): JSX.Element | null {
   const { duplicatingId, confirmDuplicate, cancelDuplicate } = state;
   if (!duplicatingId) return null;
   return (
     <>
-      <div
-        style={{
-          position: 'absolute',
-          inset: 0,
-          background: 'oklch(15% 0.02 65 / 0.38)',
-          zIndex: 20,
-          backdropFilter: 'blur(1px)',
-          pointerEvents: 'none',
-        }}
-      />
-      <div
-        style={{
-          position: 'absolute',
-          bottom: 24,
-          left: '50%',
-          transform: 'translateX(-50%)',
-          zIndex: 30,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          background: 'var(--surface)',
-          border: '1.5px solid var(--border)',
-          borderRadius: 24,
-          padding: '10px 18px',
-          boxShadow: '0 8px 32px oklch(20% 0.04 65 / 0.18)',
-          whiteSpace: 'nowrap',
-        }}
-      >
-        <svg
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="var(--accent)"
-          strokeWidth="2.5"
-        >
-          <path d="M5 12h14M12 5l7 7-7 7" />
-        </svg>
-        <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Drag to reposition, then</span>
-        <button
-          onClick={confirmDuplicate}
-          style={{
-            padding: '6px 16px',
-            borderRadius: 16,
-            border: 'none',
-            background: 'var(--accent)',
-            color: '#fff',
-            fontSize: 13,
-            fontWeight: 700,
-            cursor: 'pointer',
-          }}
-        >
+      <div className="ts-scrim" />
+      <div className="ts-movebar">
+        <Svg d="M5 12h14M12 5l7 7-7 7" />
+        <span className="ss-muted">Drag to reposition, then</span>
+        <button onClick={confirmDuplicate} className="ss-btn ss-btn-sm ss-btn-primary">
           Confirm
         </button>
-        <button
-          onClick={() => void cancelDuplicate()}
-          style={{
-            padding: '6px 12px',
-            borderRadius: 16,
-            border: '1.5px solid var(--border)',
-            background: 'transparent',
-            color: 'var(--text-muted)',
-            fontSize: 13,
-            cursor: 'pointer',
-          }}
-        >
+        <button onClick={() => void cancelDuplicate()} className="ss-btn ss-btn-sm">
           Cancel
         </button>
       </div>

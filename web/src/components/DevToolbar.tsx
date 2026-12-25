@@ -74,45 +74,17 @@ export function DevToolbar(): JSX.Element | null {
   const events = eventsRef.current;
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        bottom: 0,
-        left: 0,
-        right: 0,
-        zIndex: 1000,
-        background: 'oklch(20% 0.02 65)',
-        color: '#fff',
-        fontSize: 11,
-        borderTop: '1px solid oklch(35% 0.02 65)',
-        fontFamily: 'ui-monospace, SF Mono, monospace',
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '4px 10px' }}>
-        <button
-          onClick={() => setOpen((o) => !o)}
-          style={{
-            background: 'none',
-            border: 'none',
-            color: '#fff',
-            cursor: 'pointer',
-            fontSize: 11,
-            fontFamily: 'inherit',
-          }}
-        >
+    <div className="ts-dev">
+      <div className="ts-devbar">
+        <button onClick={() => setOpen((o) => !o)} className="ss-btn ss-btn-sm ss-btn-ghost">
           dev {open ? '▾' : '▸'}
         </button>
 
-        <span
-          style={{
-            color: state.ai_paused ? 'oklch(72% 0.16 25)' : 'oklch(72% 0.14 150)',
-            fontWeight: 600,
-          }}
-        >
+        <span className={state.ai_paused ? 'ts-bad-text' : 'ts-good'}>
           ai: {state.ai_paused ? 'PAUSED' : 'live'}
         </span>
-        <span style={{ color: 'oklch(70% 0.04 65)' }}>{state.model}</span>
-        <span style={{ color: 'oklch(70% 0.04 65)' }}>conc: {state.concurrency}</span>
+        <span className="ss-muted">{state.model}</span>
+        <span className="ss-muted">conc: {state.concurrency}</span>
 
         {activeJobs.length > 0 &&
           (() => {
@@ -120,40 +92,32 @@ export function DevToolbar(): JSX.Element | null {
             const queued = activeJobs.length - running;
             const streamed = activeJobs.reduce((s, j) => s + (j.output_tokens ?? 0), 0);
             return (
-              <span style={{ color: 'oklch(82% 0.12 200)' }}>
+              <span className="ts-info">
                 ⏵ {running} running{queued > 0 ? `, ${queued} queued` : ''}
-                {streamed > 0 && (
-                  <span style={{ marginLeft: 4 }}>· {streamed.toLocaleString()}t streamed</span>
-                )}
+                {streamed > 0 && <span>· {streamed.toLocaleString()}t streamed</span>}
               </span>
             );
           })()}
 
-        <span style={{ color: 'oklch(70% 0.04 65)' }}>
+        <span className="ss-muted">
           tokens: {state.usage.requests} req · {totalTokens.toLocaleString()}
         </span>
-        <div style={{ flex: 1 }} />
+        <div className="ts-grow" />
       </div>
 
       {open && (
         <>
-          <div
-            style={{
-              padding: '8px 10px',
-              borderTop: '1px solid oklch(28% 0.02 65)',
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: 8,
-              alignItems: 'center',
-            }}
-          >
-            <button onClick={() => void api.devPauseAi(!state.ai_paused).then(refresh)} style={btn}>
+          <div className="ts-devbar">
+            <button
+              onClick={() => void api.devPauseAi(!state.ai_paused).then(refresh)}
+              className="ss-btn ss-btn-sm"
+            >
               {state.ai_paused ? '▶ resume ai' : '⏸ pause ai'}
             </button>
             <select
               value={state.model}
               onChange={(e) => void api.devSetModel(e.target.value || null).then(refresh)}
-              style={{ ...btn, padding: '3px 6px' }}
+              className="ss-input"
             >
               {[state.model, ...MODELS.filter((m) => m !== state.model)].map((m) => (
                 <option key={m} value={m}>
@@ -161,9 +125,7 @@ export function DevToolbar(): JSX.Element | null {
                 </option>
               ))}
             </select>
-            <label
-              style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'oklch(70% 0.04 65)' }}
-            >
+            <label className="ss-row ss-muted">
               concurrency
               <input
                 type="number"
@@ -174,25 +136,29 @@ export function DevToolbar(): JSX.Element | null {
                   const n = Number(e.target.value);
                   if (Number.isFinite(n)) void api.devSetConcurrency(n).then(refresh);
                 }}
-                style={{ ...btn, width: 40, padding: '3px 6px' }}
+                className="ss-input"
               />
             </label>
-            <button onClick={() => void api.devReparseAll().then(refresh)} style={btn}>
+            <button
+              onClick={() => void api.devReparseAll().then(refresh)}
+              className="ss-btn ss-btn-sm"
+            >
               reparse all docs
             </button>
-            <button onClick={() => void api.devResetUsage().then(refresh)} style={btn}>
+            <button
+              onClick={() => void api.devResetUsage().then(refresh)}
+              className="ss-btn ss-btn-sm"
+            >
               reset meter
             </button>
-            <div style={{ flex: 1 }} />
-            <div style={{ display: 'flex', gap: 4 }}>
+            <div className="ts-grow" />
+            <div className="ss-row">
               {(['queue', 'log', 'exchanges'] as const).map((v) => (
                 <button
                   key={v}
                   onClick={() => setView(v)}
-                  style={{
-                    ...btn,
-                    background: view === v ? 'oklch(40% 0.02 65)' : 'oklch(28% 0.02 65)',
-                  }}
+                  className="ss-btn ss-btn-sm"
+                  aria-pressed={view === v}
                 >
                   {v}
                 </button>
@@ -200,7 +166,7 @@ export function DevToolbar(): JSX.Element | null {
             </div>
             {confirmNuke ? (
               <>
-                <span style={{ color: 'oklch(78% 0.16 25)' }}>nuke db?</span>
+                <span className="ts-bad-text">nuke db?</span>
                 <button
                   onClick={() =>
                     void api.devNuke().then(() => {
@@ -209,32 +175,22 @@ export function DevToolbar(): JSX.Element | null {
                       window.location.reload();
                     })
                   }
-                  style={{ ...btn, color: 'oklch(78% 0.16 25)' }}
+                  className="ss-btn ss-btn-sm ss-btn-delete"
                 >
                   yes, wipe
                 </button>
-                <button onClick={() => setConfirmNuke(false)} style={btn}>
+                <button onClick={() => setConfirmNuke(false)} className="ss-btn ss-btn-sm">
                   cancel
                 </button>
               </>
             ) : (
-              <button onClick={() => setConfirmNuke(true)} style={btn}>
-                💥 nuke
+              <button onClick={() => setConfirmNuke(true)} className="ss-btn ss-btn-sm">
+                nuke
               </button>
             )}
           </div>
 
-          <div
-            style={{
-              borderTop: '1px solid oklch(28% 0.02 65)',
-              background: 'oklch(15% 0.02 65)',
-              maxHeight: 220,
-              overflow: 'auto',
-              padding: '6px 10px',
-              fontSize: 10.5,
-              lineHeight: 1.5,
-            }}
-          >
+          <div className="ts-devfeed">
             {view === 'queue' && <QueuePanel jobs={activeJobs} />}
             {view === 'log' && <LogPanel events={events} />}
             {view === 'exchanges' && (
@@ -266,26 +222,24 @@ export function DevToolbar(): JSX.Element | null {
 
 function QueuePanel({ jobs }: { jobs: AiJob[] }): JSX.Element {
   if (jobs.length === 0) {
-    return <div style={{ color: 'oklch(60% 0.04 65)' }}>queue empty — no AI calls in flight</div>;
+    return <div className="ss-muted">queue empty — no AI calls in flight</div>;
   }
   const now = Date.now();
   return (
-    <div style={{ display: 'grid', gap: 4 }}>
+    <div className="ss-stack">
       {jobs.map((j) => {
         const queuedFor = ((now - new Date(j.queued_at).getTime()) / 1000).toFixed(1);
         const runningFor = j.started_at
           ? ((now - new Date(j.started_at).getTime()) / 1000).toFixed(1)
           : null;
         return (
-          <div key={j.id} style={{ display: 'flex', gap: 10 }}>
-            <span style={{ color: statusColor(j.status), fontWeight: 600, width: 76 }}>
-              {j.status}
-            </span>
-            <span style={{ width: 70 }}>{j.caller}</span>
-            <span style={{ color: 'oklch(70% 0.04 65)', width: 110 }}>
+          <div key={j.id} className="ts-devrow">
+            <span className={statusColor(j.status)}>{j.status}</span>
+            <span>{j.caller}</span>
+            <span className="ss-muted">
               {runningFor != null ? `running ${runningFor}s` : `queued ${queuedFor}s`}
             </span>
-            <span style={{ color: 'oklch(70% 0.04 65)' }}>
+            <span className="ss-muted">
               {j.output_tokens != null ? `${j.output_tokens.toLocaleString()} tok streamed` : ''}
               {j.attempt > 1 ? `  · attempt ${j.attempt}` : ''}
             </span>
@@ -302,24 +256,16 @@ function LogPanel({ events }: { events: AiEvent[] }): JSX.Element {
     if (ref.current) ref.current.scrollTop = ref.current.scrollHeight;
   }, [events.length]);
   if (events.length === 0) {
-    return <div style={{ color: 'oklch(60% 0.04 65)' }}>log empty</div>;
+    return <div className="ss-muted">log empty</div>;
   }
   return (
-    <div ref={ref} style={{ display: 'grid', gap: 2 }}>
+    <div ref={ref} className="ss-stack">
       {events.slice(-200).map((e) => (
-        <div
-          key={e.id}
-          style={{
-            display: 'grid',
-            gridTemplateColumns: '70px 90px 90px 1fr',
-            gap: 10,
-            color: eventColor(e.kind),
-          }}
-        >
-          <span style={{ color: 'oklch(60% 0.04 65)' }}>{e.at.slice(11, 19)}</span>
-          <span style={{ fontWeight: 600 }}>{e.kind}</span>
-          <span style={{ color: 'oklch(78% 0.04 65)' }}>{e.caller}</span>
-          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        <div key={e.id} className={`ts-devlog ${eventColor(e.kind)}`}>
+          <span className="ss-muted">{e.at.slice(11, 19)}</span>
+          <span>{e.kind}</span>
+          <span className="ss-muted">{e.caller}</span>
+          <span className="ts-ellipsis">
             {e.message ?? ''}
             {e.output_tokens != null ? ` · ${e.output_tokens.toLocaleString()} tok` : ''}
             {e.delay_ms != null ? ` · backoff ${e.delay_ms}ms` : ''}
@@ -362,11 +308,11 @@ function ExchangesPanel({
   }, [pickedId]);
 
   if (summaries.length === 0) {
-    return <div style={{ color: 'oklch(60% 0.04 65)' }}>no AI calls yet</div>;
+    return <div className="ss-muted">no AI calls yet</div>;
   }
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+      <div className="ss-row ts-block">
         <select
           value={pickedId ?? ''}
           onChange={(e) => {
@@ -377,7 +323,7 @@ function ExchangesPanel({
             }
             void onPick(v.startsWith('live:') ? v : Number(v));
           }}
-          style={{ ...btn, padding: '3px 6px', fontSize: 11 }}
+          className="ss-input"
         >
           {summaries.map((s) => (
             <option key={String(s.id)} value={String(s.id)}>
@@ -388,37 +334,21 @@ function ExchangesPanel({
             </option>
           ))}
         </select>
-        <span style={{ color: 'oklch(60% 0.04 65)' }}>
+        <span className="ss-muted">
           {summaries.length} of last {summaries.length} kept in memory
         </span>
       </div>
       {pickedFull ? (
         <div>
-          {pickedFull.error && (
-            <div
-              style={{
-                padding: 8,
-                background: 'oklch(28% 0.06 25)',
-                borderRadius: 4,
-                color: 'oklch(85% 0.1 25)',
-                marginBottom: 6,
-              }}
-            >
-              {pickedFull.error}
-            </div>
-          )}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+          {pickedFull.error && <div className="ts-bad-text ts-block">{pickedFull.error}</div>}
+          <div className="ts-devpair">
             <div>
-              <div style={{ fontWeight: 700, marginBottom: 3, color: 'oklch(80% 0.04 65)' }}>
-                request
-              </div>
-              <pre style={preStyle}>{JSON.stringify(pickedFull.request, null, 2)}</pre>
+              <div className="ss-muted">request</div>
+              <pre className="ts-devpre">{JSON.stringify(pickedFull.request, null, 2)}</pre>
             </div>
             <div>
-              <div style={{ fontWeight: 700, marginBottom: 3, color: 'oklch(80% 0.04 65)' }}>
-                response{pickedFull.in_flight ? ' · streaming…' : ''}
-              </div>
-              <pre style={preStyle}>
+              <div className="ss-muted">response{pickedFull.in_flight ? ' · streaming…' : ''}</div>
+              <pre className="ts-devpre">
                 {pickedFull.in_flight
                   ? (pickedFull.partial_text ?? '')
                   : JSON.stringify(pickedFull.response, null, 2)}
@@ -427,43 +357,21 @@ function ExchangesPanel({
           </div>
         </div>
       ) : (
-        <div style={{ color: 'oklch(60% 0.04 65)' }}>loading…</div>
+        <div className="ss-muted">loading…</div>
       )}
     </div>
   );
 }
 
 function statusColor(s: AiJob['status']): string {
-  if (s === 'streaming') return 'oklch(82% 0.12 200)';
-  if (s === 'running') return 'oklch(78% 0.14 150)';
-  return 'oklch(78% 0.12 70)';
+  if (s === 'streaming') return 'ts-info';
+  if (s === 'running') return 'ts-good';
+  return 'ts-warn';
 }
 function eventColor(k: AiEvent['kind']): string {
-  if (k === 'completed') return 'oklch(78% 0.14 150)';
-  if (k === 'error') return 'oklch(78% 0.16 25)';
-  if (k === 'retry') return 'oklch(78% 0.14 70)';
-  if (k === 'streaming') return 'oklch(82% 0.12 200)';
-  if (k === 'started') return 'oklch(85% 0.04 65)';
-  return 'oklch(70% 0.04 65)';
+  if (k === 'completed') return 'ts-good';
+  if (k === 'error') return 'ts-bad-text';
+  if (k === 'retry') return 'ts-warn';
+  if (k === 'streaming') return 'ts-info';
+  return 'ss-muted';
 }
-
-const btn: React.CSSProperties = {
-  background: 'oklch(28% 0.02 65)',
-  color: '#fff',
-  border: '1px solid oklch(40% 0.02 65)',
-  borderRadius: 4,
-  padding: '3px 8px',
-  fontSize: 11,
-  fontFamily: 'inherit',
-  cursor: 'pointer',
-};
-const preStyle: React.CSSProperties = {
-  background: 'oklch(10% 0.02 65)',
-  padding: 6,
-  borderRadius: 4,
-  overflow: 'auto',
-  maxHeight: 180,
-  fontSize: 10,
-  lineHeight: 1.4,
-  margin: 0,
-};

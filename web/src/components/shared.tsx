@@ -1,22 +1,21 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { Item, ItemKind } from '../api.js';
 import { checkinOpensAt } from '../airlineCheckin.js';
 
-// ─── Palette: item.kind → hue + human label ──────────────────────────────────
+// ─── Item kinds ──────────────────────────────────────────────────────────────
 //
-// The timeline colors are derived from kind via OKLCH hue rotation so each
-// pill/dot pair stays harmonious with the terracotta accent. Label is what
-// the user sees on pills.
-export const KIND_META: Record<ItemKind, { label: string; hue: number; icon: string }> = {
-  meal: { label: 'Meal', hue: 15, icon: '✦' },
-  reservation: { label: 'Reservation', hue: 30, icon: '◉' },
-  checkin: { label: 'Check-in', hue: 45, icon: '⌂' },
-  checkout: { label: 'Check-out', hue: 45, icon: '⌂' },
-  activity: { label: 'Activity', hue: 160, icon: '◈' },
-  package: { label: 'Package', hue: 100, icon: '⛺' },
-  option: { label: 'Option', hue: 280, icon: '○' },
-  note: { label: 'Note', hue: 0, icon: '✎' },
-  transit: { label: 'Transit', hue: 220, icon: '↗' },
+// The label shown for each kind. Its dot color comes from styles.css, which maps
+// `data-kind` to one of the design system's data colors.
+export const KIND_META: Record<ItemKind, { label: string }> = {
+  meal: { label: 'Meal' },
+  reservation: { label: 'Reservation' },
+  checkin: { label: 'Check-in' },
+  checkout: { label: 'Check-out' },
+  activity: { label: 'Activity' },
+  package: { label: 'Package' },
+  option: { label: 'Option' },
+  note: { label: 'Note' },
+  transit: { label: 'Transit' },
 };
 
 export const KIND_LIST: ItemKind[] = [
@@ -43,65 +42,22 @@ export interface TypePick {
   kind: ItemKind;
   transit_mode?: 'flight' | 'train' | 'drive';
   label: string;
-  hue: number;
-  icon: string;
 }
 
+const pick = (kind: ItemKind): TypePick => ({ id: kind, kind, label: KIND_META[kind].label });
+
 export const TYPE_PICKS: TypePick[] = [
-  { id: 'meal', kind: 'meal', label: 'Meal', hue: KIND_META.meal.hue, icon: KIND_META.meal.icon },
-  {
-    id: 'activity',
-    kind: 'activity',
-    label: 'Activity',
-    hue: KIND_META.activity.hue,
-    icon: KIND_META.activity.icon,
-  },
-  {
-    id: 'reservation',
-    kind: 'reservation',
-    label: 'Reservation',
-    hue: KIND_META.reservation.hue,
-    icon: KIND_META.reservation.icon,
-  },
-  {
-    id: 'package',
-    kind: 'package',
-    label: 'Package',
-    hue: KIND_META.package.hue,
-    icon: KIND_META.package.icon,
-  },
-  {
-    id: 'checkin',
-    kind: 'checkin',
-    label: 'Check-in',
-    hue: KIND_META.checkin.hue,
-    icon: KIND_META.checkin.icon,
-  },
-  {
-    id: 'checkout',
-    kind: 'checkout',
-    label: 'Check-out',
-    hue: KIND_META.checkout.hue,
-    icon: KIND_META.checkout.icon,
-  },
-  { id: 'flight', kind: 'transit', transit_mode: 'flight', label: 'Flight', hue: 220, icon: '✈' },
-  { id: 'train', kind: 'transit', transit_mode: 'train', label: 'Train', hue: 200, icon: '🚆' },
-  {
-    id: 'drive',
-    kind: 'transit',
-    transit_mode: 'drive',
-    label: 'Ground transit',
-    hue: 240,
-    icon: '🚗',
-  },
-  {
-    id: 'option',
-    kind: 'option',
-    label: 'Option',
-    hue: KIND_META.option.hue,
-    icon: KIND_META.option.icon,
-  },
-  { id: 'note', kind: 'note', label: 'Note', hue: KIND_META.note.hue, icon: KIND_META.note.icon },
+  pick('meal'),
+  pick('activity'),
+  pick('reservation'),
+  pick('package'),
+  pick('checkin'),
+  pick('checkout'),
+  { id: 'flight', kind: 'transit', transit_mode: 'flight', label: 'Flight' },
+  { id: 'train', kind: 'transit', transit_mode: 'train', label: 'Train' },
+  { id: 'drive', kind: 'transit', transit_mode: 'drive', label: 'Ground transit' },
+  pick('option'),
+  pick('note'),
 ];
 
 /** Resolve an item to the TypePick that matches it (by kind + transit_mode). */
@@ -141,6 +97,11 @@ export function hueOf(key: string | number | null | undefined): number {
   return h % 360;
 }
 
+/** Hands a person's chosen hue (or a kind's size) to styles.css. */
+export function cssVars(vars: Record<`--${string}`, string | number>): CSSProperties {
+  return vars;
+}
+
 export function Avatar({
   name,
   size = 28,
@@ -152,64 +113,40 @@ export function Avatar({
 }): JSX.Element {
   const hue = hueOf(userId ?? name ?? 0);
   return (
-    <div
-      style={{
-        width: size,
-        height: size,
-        borderRadius: '50%',
-        background: `oklch(54% 0.13 ${hue})`,
-        color: '#fff',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        fontSize: size * 0.36,
-        fontWeight: 700,
-        flexShrink: 0,
-        letterSpacing: '-0.01em',
-      }}
-    >
+    <div className="ts-person" style={cssVars({ '--hue': hue, '--size': `${size}px` })}>
       {initialsOf(name)}
     </div>
   );
 }
 
-// ─── Type pills / dots ───────────────────────────────────────────────────────
+// ─── Icons ───────────────────────────────────────────────────────────────────
 
-export function TypeDot({ kind, size = 8 }: { kind: ItemKind; size?: number }): JSX.Element {
-  const { hue } = KIND_META[kind];
+/** A line drawing in the design system's icon style, for shapes its set has not got. */
+export function Svg({ d, size = 16 }: { d: string; size?: number }): JSX.Element {
   return (
-    <div
-      style={{
-        width: size,
-        height: size,
-        borderRadius: '50%',
-        background: `oklch(58% 0.12 ${hue})`,
-        flexShrink: 0,
-      }}
-    />
+    <svg className="ss-icon" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path d={d} />
+    </svg>
   );
 }
 
-export function TypePill({ kind, small }: { kind: ItemKind; small?: boolean }): JSX.Element {
-  const { label, hue } = KIND_META[kind];
+// ─── Type tags / dots ────────────────────────────────────────────────────────
+
+export function TypeDot({ kind, size = 8 }: { kind: ItemKind; size?: number }): JSX.Element {
+  return <span className="ts-dot" data-kind={kind} style={cssVars({ '--dot': `${size}px` })} />;
+}
+
+export function TypePill({
+  kind,
+  children,
+}: {
+  kind: ItemKind;
+  children?: ReactNode;
+}): JSX.Element {
   return (
-    <span
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 5,
-        fontSize: small ? 10 : 11,
-        fontWeight: 600,
-        letterSpacing: '0.05em',
-        textTransform: 'uppercase',
-        color: `oklch(42% 0.12 ${hue})`,
-        background: `oklch(95% 0.04 ${hue})`,
-        padding: small ? '2px 7px' : '3px 9px',
-        borderRadius: 4,
-      }}
-    >
-      <TypeDot kind={kind} size={5} />
-      {label}
+    <span className="ss-tag">
+      <TypeDot kind={kind} />
+      {children ?? KIND_META[kind].label}
     </span>
   );
 }
@@ -692,32 +629,39 @@ export function detectWarnings(items: Item[]): string[] {
   return out;
 }
 
-// ─── Shared form styles ──────────────────────────────────────────────────────
-
-export const labelStyle: CSSProperties = {
-  display: 'block',
-  fontSize: 10.5,
-  fontWeight: 700,
-  letterSpacing: '0.08em',
-  textTransform: 'uppercase',
-  color: 'var(--text-muted)',
-  marginBottom: 5,
-};
-
-export const inputStyle: CSSProperties = {
-  width: '100%',
-  boxSizing: 'border-box',
-  border: '1.5px solid var(--border)',
-  borderRadius: 8,
-  padding: '9px 11px',
-  fontSize: 13.5,
-  fontFamily: 'var(--font-body)',
-  background: 'var(--bg)',
-  color: 'var(--text)',
-  outline: 'none',
-  transition: 'border-color 0.15s',
-};
-
 export function formatTime(t: string | null | undefined): string {
   return t ?? '';
+}
+
+// ─── Dialog ──────────────────────────────────────────────────────────────────
+
+/**
+ * A dialog over the page, closed by a click outside it. It is not opened with
+ * `showModal`, so toasts raised while it is up still show above it.
+ */
+export function Modal({
+  title,
+  onClose,
+  actions,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  actions: ReactNode;
+  children: ReactNode;
+}): JSX.Element {
+  return (
+    <div
+      className="ts-modal"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <dialog className="ss-dialog" open aria-label={title}>
+        <h2>{title}</h2>
+        {children}
+        <div className="ss-dialog-actions">{actions}</div>
+      </dialog>
+    </div>
+  );
 }

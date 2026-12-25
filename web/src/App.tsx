@@ -85,64 +85,20 @@ export function App(): JSX.Element {
 
   return (
     <ToastProvider>
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          height: '100vh',
-          background: 'var(--bg)',
-        }}
-      >
-        <header
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 14,
-            padding: '10px 22px',
-            borderBottom: '1px solid var(--border)',
-            background: 'var(--surface)',
-            flexShrink: 0,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-            <div
-              style={{
-                width: 30,
-                height: 30,
-                borderRadius: 8,
-                background: 'var(--accent)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontFamily: 'var(--font-display)',
-                fontSize: 17,
-                fontWeight: 700,
-                color: '#fff',
-                letterSpacing: '-0.04em',
-              }}
-            >
+      <div className="ts-app">
+        <header className="ts-header">
+          <div className="ts-brand">
+            <span className="ts-mark" aria-hidden="true">
               t
-            </div>
-            <div
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontSize: 19,
-                fontWeight: 600,
-                color: 'var(--text)',
-                letterSpacing: '-0.03em',
-              }}
-            >
-              Tripsheet
-            </div>
+            </span>
+            Tripsheet
           </div>
 
-          <div style={{ flex: 1 }} />
+          <div className="ts-grow" />
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div className="ss-row">
             <Avatar name={user.display_name} userId={user.id} size={30} />
-            <span style={{ fontSize: 13, color: 'var(--text)', fontWeight: 500 }}>
-              {user.display_name}
-            </span>
+            <span className="ss-small">{user.display_name}</span>
             <button
               onClick={() =>
                 void api.logout().then(() => {
@@ -150,22 +106,14 @@ export function App(): JSX.Element {
                 })
               }
               title="Log out"
-              style={{
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                color: 'var(--text-muted)',
-                fontSize: 12,
-                padding: '6px 10px',
-                borderRadius: 6,
-              }}
+              className="ss-btn ss-btn-sm ss-btn-ghost"
             >
               Log out
             </button>
           </div>
         </header>
 
-        <div style={{ flex: 1, overflow: 'auto' }}>
+        <div className="ts-main">
           <TripsPage onOpen={(id) => setView({ kind: 'trip', id })} />
         </div>
         <DevToolbar />

@@ -18,6 +18,8 @@ const options = {
 // Copy static files
 mkdirSync('web/dist', { recursive: true });
 cpSync('web/public/index.html', 'web/dist/index.html');
+// The shared design system first, then this app's own layout.
+cpSync('node_modules/stylesheet/dist/stylesheet.css', 'web/dist/stylesheet.css');
 cpSync('web/src/styles.css', 'web/dist/styles.css');
 
 // Server-side non-TS assets. tsc emits only .js, so without these the built image

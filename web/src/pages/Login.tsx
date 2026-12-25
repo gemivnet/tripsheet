@@ -27,27 +27,25 @@ export function LoginPage({ onSignedIn }: { onSignedIn: (u: User) => void }): JS
   }
 
   return (
-    <div className="auth-page">
-      <div className="auth-card">
-        <h1>tripsheet</h1>
-        <div className="tabs">
-          <button
-            type="button"
-            className={mode === 'login' ? 'active' : ''}
-            onClick={() => setMode('login')}
-          >
+    <div className="ts-auth">
+      <div className="ss-panel ss-stack">
+        <div className="ts-brand">
+          <span className="ts-mark" aria-hidden="true">
+            t
+          </span>
+          <h1 className="ts-h2">tripsheet</h1>
+        </div>
+        <div className="ss-seg" role="group" aria-label="Log in or sign up">
+          <button type="button" aria-pressed={mode === 'login'} onClick={() => setMode('login')}>
             Log in
           </button>
-          <button
-            type="button"
-            className={mode === 'signup' ? 'active' : ''}
-            onClick={() => setMode('signup')}
-          >
+          <button type="button" aria-pressed={mode === 'signup'} onClick={() => setMode('signup')}>
             Sign up
           </button>
         </div>
-        <form onSubmit={(e) => void submit(e)}>
+        <form className="ss-stack" onSubmit={(e) => void submit(e)}>
           <input
+            className="ss-input"
             type="email"
             placeholder="email"
             value={email}
@@ -56,6 +54,7 @@ export function LoginPage({ onSignedIn }: { onSignedIn: (u: User) => void }): JS
           />
           {mode === 'signup' && (
             <input
+              className="ss-input"
               type="text"
               placeholder="display name"
               value={displayName}
@@ -64,6 +63,7 @@ export function LoginPage({ onSignedIn }: { onSignedIn: (u: User) => void }): JS
             />
           )}
           <input
+            className="ss-input"
             type="password"
             placeholder="password"
             value={password}
@@ -71,8 +71,12 @@ export function LoginPage({ onSignedIn }: { onSignedIn: (u: User) => void }): JS
             minLength={mode === 'signup' ? 8 : 1}
             required
           />
-          {error && <div className="error">{error}</div>}
-          <button type="submit" className="primary" disabled={busy}>
+          {error && (
+            <p className="ss-error" role="alert">
+              {error}
+            </p>
+          )}
+          <button type="submit" className="ss-btn ss-btn-primary ts-full" disabled={busy}>
             {busy ? '…' : mode === 'login' ? 'Log in' : 'Create account'}
           </button>
         </form>

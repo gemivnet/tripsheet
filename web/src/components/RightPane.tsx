@@ -11,16 +11,18 @@ import type { EditorState, RightTab } from './editor-state.js';
 import {
   Avatar,
   KIND_META,
+  Modal,
+  Svg,
+  cssVars,
   TYPE_PICKS,
   pickForItem,
   TypeDot,
   TypePill,
-  inputStyle,
-  labelStyle,
 } from './shared.js';
 import { KindAttributes } from './KindAttributes.js';
 import { useToast } from './Toast.js';
 import { PreviewTab } from './PreviewTab.js';
+import { Icon } from 'stylesheet/react';
 
 const TABS: { id: RightTab; icon: string }[] = [
   {
@@ -54,54 +56,21 @@ export function RightPane({ state }: { state: EditorState }): JSX.Element {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      <div
-        style={{
-          display: 'flex',
-          borderBottom: '1.5px solid var(--border)',
-          padding: '0 14px',
-          flexShrink: 0,
-          background: 'var(--surface)',
-        }}
-      >
+    <div className="ts-column">
+      <div className="ss-tabs ts-tabs">
         {TABS.map((t) => (
           <button
             key={t.id}
+            type="button"
+            aria-current={rightTab === t.id ? 'page' : undefined}
             onClick={() => setRightTab(t.id)}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '12px 13px',
-              border: 'none',
-              background: 'transparent',
-              fontSize: 13,
-              fontWeight: rightTab === t.id ? 700 : 500,
-              cursor: 'pointer',
-              transition: 'all 0.15s',
-              color: rightTab === t.id ? 'var(--accent)' : 'var(--text-muted)',
-              borderBottom: rightTab === t.id ? '2px solid var(--accent)' : '2px solid transparent',
-              marginBottom: -1.5,
-              whiteSpace: 'nowrap',
-            }}
           >
-            <svg
-              width="13"
-              height="13"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d={t.icon} />
-            </svg>
+            <Svg d={t.icon} size={15} />
             {labelFor(t.id)}
           </button>
         ))}
       </div>
-      <div style={{ flex: 1, overflow: 'hidden' }}>
+      <div className="ts-body">
         {rightTab === 'event' && <EventTab state={state} />}
         {rightTab === 'comments' && <CommentsTab state={state} />}
         {rightTab === 'ai' && <AiTab state={state} />}
@@ -298,46 +267,14 @@ function EventTab({ state }: { state: EditorState }): JSX.Element {
 
   if (!isAdding && !isEditing) {
     return (
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          height: '100%',
-          gap: 16,
-          padding: 32,
-        }}
-      >
-        <div
-          style={{
-            width: 48,
-            height: 48,
-            borderRadius: '50%',
-            background: 'var(--bg)',
-            border: '1.5px solid var(--border)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="var(--text-muted)"
-            strokeWidth="1.5"
-          >
-            <rect x="3" y="4" width="18" height="18" rx="2" />
-            <path d="M16 2v4M8 2v4M3 10h18" />
-          </svg>
-        </div>
-        <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text)', marginBottom: 4 }}>
-            No item selected
-          </div>
-          <div style={{ fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.5 }}>
+      <div className="ts-center">
+        <Svg
+          d="M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2zM16 2v4M8 2v4M3 10h18"
+          size={28}
+        />
+        <div>
+          <div className="ts-h3">No item selected</div>
+          <div className="ss-muted ss-small">
             Click a timeline item to edit it, or use "+ Add" on any day.
           </div>
         </div>
@@ -346,18 +283,10 @@ function EventTab({ state }: { state: EditorState }): JSX.Element {
             onClick={() => {
               state.openAdd(days[0].date);
             }}
-            style={{
-              padding: '8px 20px',
-              borderRadius: 20,
-              border: '1.5px solid var(--accent)',
-              background: 'transparent',
-              color: 'var(--accent)',
-              fontSize: 13,
-              cursor: 'pointer',
-              fontWeight: 600,
-            }}
+            className="ss-btn"
           >
-            + New Item
+            <Icon name="plus" />
+            New Item
           </button>
         )}
       </div>
@@ -365,22 +294,12 @@ function EventTab({ state }: { state: EditorState }): JSX.Element {
   }
 
   return (
-    <div style={{ height: '100%', overflowY: 'auto', padding: '20px 22px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 22 }}>
-        <div style={{ flex: 1 }}>
-          <div
-            style={{
-              fontSize: 11,
-              fontWeight: 700,
-              letterSpacing: '0.08em',
-              textTransform: 'uppercase',
-              color: 'var(--text-muted)',
-            }}
-          >
-            {isAdding ? 'New Item' : 'Edit Item'}
-          </div>
+    <div className="ts-scroll">
+      <div className="ss-row ts-nowrap ts-block">
+        <div className="ts-grow">
+          <div className="ts-h3">{isAdding ? 'New Item' : 'Edit Item'}</div>
           {isEditing && selected && (
-            <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 2 }}>
+            <div className="ss-muted ss-small">
               {days.find((d) => d.date === selected.day_date)?.label ?? selected.day_date}
             </div>
           )}
@@ -388,25 +307,18 @@ function EventTab({ state }: { state: EditorState }): JSX.Element {
         {isEditing && (
           <button
             onClick={() => selectItem(null)}
-            style={{
-              background: 'none',
-              border: 'none',
-              cursor: 'pointer',
-              color: 'var(--text-muted)',
-              fontSize: 20,
-              lineHeight: 1,
-              padding: 4,
-            }}
+            aria-label="Close"
+            className="ss-btn ss-btn-ghost ts-x"
           >
-            ×
+            <Icon name="close" size={15} />
           </button>
         )}
       </div>
 
       {isAdding && (
-        <div style={{ marginBottom: 18 }}>
-          <label style={labelStyle}>Day</label>
-          <select value={addDate} onChange={(e) => setAddDate(e.target.value)} style={inputStyle}>
+        <div className="ss-field ts-block">
+          <label className="ss-label">Day</label>
+          <select value={addDate} onChange={(e) => setAddDate(e.target.value)} className="ss-input">
             {days.map((d) => (
               <option key={d.date} value={d.date}>
                 {d.label}
@@ -424,59 +336,59 @@ function EventTab({ state }: { state: EditorState }): JSX.Element {
         can quickly create an item without diving into kind details.
       */}
       {(isAdding || !kindOwnsTime(form.kind)) && (
-        <div style={{ display: 'flex', gap: 8, marginBottom: 18 }}>
-          <div style={{ flex: 1 }}>
-            <label style={labelStyle}>Start time</label>
+        <div className="ts-two ts-block">
+          <div className="ss-field">
+            <label className="ss-label">Start time</label>
             <input
               type="time"
               value={form.start_time}
               onChange={(e) => set('start_time', e.target.value)}
-              style={inputStyle}
+              className="ss-input"
             />
           </div>
-          <div style={{ flex: 1 }}>
-            <label style={labelStyle}>End time</label>
+          <div className="ss-field">
+            <label className="ss-label">End time</label>
             <input
               type="time"
               value={form.end_time}
               onChange={(e) => set('end_time', e.target.value)}
               placeholder={form.kind === 'activity' ? 'auto from duration' : ''}
-              style={inputStyle}
+              className="ss-input"
             />
           </div>
         </div>
       )}
 
-      <div style={{ marginBottom: 18 }}>
-        <label style={labelStyle}>Confirmation #</label>
+      <div className="ss-field ts-block">
+        <label className="ss-label">Confirmation #</label>
         <input
           value={form.confirmation}
           onChange={(e) => set('confirmation', e.target.value)}
           placeholder="Booking code, if you have one — leave blank for unconfirmed"
-          style={inputStyle}
+          className="ss-input"
         />
       </div>
 
       {!kindDerivesTitle(form.kind) && (
-        <div style={{ marginBottom: 14 }}>
-          <label style={labelStyle}>Title</label>
+        <div className="ss-field ts-block">
+          <label className="ss-label">Title</label>
           <input
             value={form.title}
             onChange={(e) => set('title', e.target.value)}
             placeholder="Item name…"
-            style={{ ...inputStyle, fontSize: 15, fontWeight: 600 }}
+            className="ss-input ts-strong"
           />
         </div>
       )}
 
       {!kindDerivesLocation(form.kind) && (
-        <div style={{ marginBottom: 14 }}>
-          <label style={labelStyle}>Location</label>
+        <div className="ss-field ts-block">
+          <label className="ss-label">Location</label>
           <input
             value={form.location}
             onChange={(e) => set('location', e.target.value)}
             placeholder="Where?"
-            style={inputStyle}
+            className="ss-input"
           />
         </div>
       )}
@@ -511,19 +423,9 @@ function EventTab({ state }: { state: EditorState }): JSX.Element {
             onChange={(ids) => void state.setItemParticipants(selected.id, ids)}
           />
         ) : (
-          <div style={{ marginBottom: 18 }}>
-            <label style={labelStyle}>Who's attending?</label>
-            <div
-              style={{
-                padding: '10px 12px',
-                borderRadius: 8,
-                marginTop: 4,
-                border: '1.5px dashed var(--border)',
-                fontSize: 12,
-                color: 'var(--text-muted)',
-                lineHeight: 1.5,
-              }}
-            >
+          <div className="ss-field ts-block">
+            <label className="ss-label">Who's attending?</label>
+            <div className="ts-note-box">
               No participants yet. Add them from the ribbon at the top of the trip (the dashed{' '}
               <strong>+</strong> next to the trip header), then come back here to mark who's
               attending this item.
@@ -531,9 +433,9 @@ function EventTab({ state }: { state: EditorState }): JSX.Element {
           </div>
         ))}
 
-      <div style={{ marginBottom: 18 }}>
-        <label style={labelStyle}>Type</label>
-        <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', marginTop: 1 }}>
+      <div className="ss-field ts-block">
+        <label className="ss-label">Type</label>
+        <div className="ss-row">
           {(() => {
             // The active type pick has to consider the structured
             // transit_mode attribute too — Flight, Train, and Ground
@@ -544,6 +446,9 @@ function EventTab({ state }: { state: EditorState }): JSX.Element {
               return (
                 <button
                   key={p.id}
+                  type="button"
+                  className="ss-chip"
+                  aria-pressed={isActive}
                   onClick={() => {
                     if (p.kind !== form.kind) set('kind', p.kind);
                     // Always set transit_mode when picking a transit
@@ -560,23 +465,9 @@ function EventTab({ state }: { state: EditorState }): JSX.Element {
                       void updateItem(selected.id, { attributes: nextAttrs });
                     }
                   }}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    padding: '6px 12px',
-                    borderRadius: 20,
-                    border: '1.5px solid',
-                    fontSize: 12,
-                    cursor: 'pointer',
-                    fontWeight: 600,
-                    transition: 'all 0.15s',
-                    borderColor: isActive ? `oklch(60% 0.12 ${p.hue})` : 'var(--border)',
-                    background: isActive ? `oklch(95% 0.05 ${p.hue})` : 'transparent',
-                    color: isActive ? `oklch(38% 0.12 ${p.hue})` : 'var(--text-muted)',
-                  }}
                 >
-                  {p.icon} {p.label}
+                  <TypeDot kind={p.kind} />
+                  {p.label}
                 </button>
               );
             });
@@ -584,14 +475,14 @@ function EventTab({ state }: { state: EditorState }): JSX.Element {
         </div>
       </div>
 
-      <div style={{ marginBottom: 22 }}>
-        <label style={labelStyle}>Notes</label>
+      <div className="ss-field ts-block">
+        <label className="ss-label">Notes</label>
         <textarea
           value={form.notes}
           onChange={(e) => set('notes', e.target.value)}
           placeholder="Any details, confirmation numbers, tips…"
           rows={3}
-          style={{ ...inputStyle, resize: 'vertical', lineHeight: 1.5, minHeight: 72 }}
+          className="ss-input"
         />
       </div>
 
@@ -602,18 +493,7 @@ function EventTab({ state }: { state: EditorState }): JSX.Element {
             <button
               onClick={() => void saveNew()}
               disabled={!canSave}
-              style={{
-                width: '100%',
-                padding: 12,
-                borderRadius: 10,
-                border: 'none',
-                background: canSave ? 'var(--accent)' : 'var(--border)',
-                color: '#fff',
-                fontSize: 14,
-                cursor: canSave ? 'pointer' : 'default',
-                fontWeight: 700,
-                transition: 'all 0.15s',
-              }}
+              className="ss-btn ss-btn-primary ts-full"
             >
               Add to Timeline
             </button>
@@ -656,9 +536,9 @@ function TimezoneRow({
   };
 
   return (
-    <div style={{ marginBottom: 14 }}>
-      <label style={labelStyle}>Time zone{isTransit ? ' (origin → destination)' : ''}</label>
-      <div style={{ display: 'flex', gap: 6 }}>
+    <div className="ss-field ts-block">
+      <label className="ss-label">Time zone{isTransit ? ' (origin → destination)' : ''}</label>
+      <div className="ss-row ts-nowrap">
         <input
           value={tz}
           onChange={(e) => setTz(e.target.value)}
@@ -666,7 +546,7 @@ function TimezoneRow({
             void updateItem(item.id, { tz: tz || null });
           }}
           placeholder="e.g. Australia/Sydney"
-          style={{ ...inputStyle, flex: 1 }}
+          className="ss-input"
         />
         {isTransit && (
           <input
@@ -676,25 +556,17 @@ function TimezoneRow({
               void updateItem(item.id, { end_tz: endTz || null });
             }}
             placeholder="e.g. Asia/Tokyo"
-            style={{ ...inputStyle, flex: 1 }}
+            className="ss-input"
           />
         )}
         <button
           onClick={() => void derive()}
           disabled={busy || !item.location}
           title={item.location ? 'Derive from location' : 'Add a location first'}
-          style={{
-            padding: '0 10px',
-            borderRadius: 6,
-            border: '1.5px solid var(--border)',
-            background: 'transparent',
-            fontSize: 12,
-            cursor: busy ? 'default' : 'pointer',
-            color: 'var(--text-muted)',
-            flexShrink: 0,
-          }}
+          aria-label="Derive from location"
+          className="ss-btn ts-x"
         >
-          {busy ? '…' : '✨'}
+          {busy ? '…' : <Icon name="star" size={15} />}
         </button>
       </div>
     </div>
@@ -719,23 +591,10 @@ function ParticipantPicker({
     onChange(set.size === participants.length ? [] : Array.from(set));
   };
   return (
-    <div style={{ marginBottom: 18 }}>
-      <label style={labelStyle}>Who's attending?</label>
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
-        <button
-          onClick={() => onChange([])}
-          style={{
-            padding: '4px 10px',
-            borderRadius: 14,
-            fontSize: 11.5,
-            fontWeight: 600,
-            border: '1.5px solid',
-            borderColor: isAll ? 'var(--accent)' : 'var(--border)',
-            background: isAll ? 'oklch(97% 0.02 75)' : 'transparent',
-            color: isAll ? 'var(--accent)' : 'var(--text-muted)',
-            cursor: 'pointer',
-          }}
-        >
+    <div className="ss-field ts-block">
+      <label className="ss-label">Who's attending?</label>
+      <div className="ss-row">
+        <button type="button" className="ss-chip" aria-pressed={isAll} onClick={() => onChange([])}>
           Everyone
         </button>
         {participants.map((p) => {
@@ -744,19 +603,12 @@ function ParticipantPicker({
           return (
             <button
               key={p.id}
+              type="button"
+              className="ss-chip"
+              aria-pressed={on}
               onClick={() => toggle(p.id)}
-              style={{
-                padding: '4px 10px',
-                borderRadius: 14,
-                fontSize: 11.5,
-                fontWeight: 600,
-                border: '1.5px solid',
-                borderColor: on ? `oklch(58% 0.14 ${hue})` : 'var(--border)',
-                background: on ? `oklch(95% 0.05 ${hue})` : 'transparent',
-                color: on ? `oklch(35% 0.14 ${hue})` : 'var(--text-muted)',
-                cursor: 'pointer',
-              }}
             >
+              <span className="ts-hue" style={cssVars({ '--hue': hue })} />
               {p.display_name}
             </button>
           );
@@ -802,107 +654,45 @@ function CommentsTab({ state }: { state: EditorState }): JSX.Element {
   const visible = items.filter((it) => (commentCounts[it.id] ?? 0) > 0 || it.id === selectedItemId);
 
   if (visible.length === 0) {
-    return (
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          height: '100%',
-          color: 'var(--text-muted)',
-          fontSize: 13,
-        }}
-      >
-        No comments yet — select an item to start a thread.
-      </div>
-    );
+    return <div className="ts-center">No comments yet — select an item to start a thread.</div>;
   }
 
   return (
-    <div style={{ height: '100%', overflowY: 'auto', padding: '16px 20px' }}>
+    <div className="ts-scroll">
       {visible.map((item) => {
         const comments = commentsByItem[item.id] ?? [];
         return (
-          <div key={item.id} style={{ marginBottom: 24 }}>
+          <div key={item.id} className="ts-block">
             <button
               onClick={() => {
                 selectItem(item.id);
                 scrollToItem(item.id);
               }}
               title="Jump to item in timeline"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                padding: '4px 0',
-                marginBottom: 10,
-                textAlign: 'left',
-                width: '100%',
-              }}
+              className="ss-btn ss-btn-ghost ts-full ts-left"
             >
-              <TypeDot kind={item.kind} size={7} />
-              <span
-                style={{
-                  fontSize: 12.5,
-                  fontWeight: 700,
-                  color: item.id === selectedItemId ? 'var(--accent)' : 'var(--text)',
-                  flex: 1,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {item.title}
-              </span>
-              <span style={{ fontSize: 11, color: 'var(--text-muted)', flexShrink: 0 }}>
+              <TypeDot kind={item.kind} />
+              <span className="ts-grow ts-ellipsis ts-strong">{item.title}</span>
+              <span className="ss-muted ss-small">
                 {item.start_time ?? ''} · {item.day_date}
               </span>
-              <svg
-                width="10"
-                height="10"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="var(--text-muted)"
-                strokeWidth="2.5"
-                style={{ flexShrink: 0 }}
-              >
-                <path d="M5 12h14M12 5l7 7-7 7" />
-              </svg>
+              <Svg d="M5 12h14M12 5l7 7-7 7" size={14} />
             </button>
 
             {comments.map((c) => (
-              <div key={c.id} style={{ display: 'flex', gap: 9, marginBottom: 10 }}>
+              <div key={c.id} className="ss-row ts-nowrap ts-top ts-block">
                 <Avatar name={c.author_name} userId={c.user_id} size={28} />
-                <div style={{ flex: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'baseline', gap: 7, marginBottom: 3 }}>
-                    <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text)' }}>
-                      {c.author_name}
-                    </span>
-                    <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                      {relativeTime(c.created_at)}
-                    </span>
+                <div className="ts-grow">
+                  <div className="ss-row">
+                    <span className="ss-small ts-strong">{c.author_name}</span>
+                    <span className="ss-muted ss-small">{relativeTime(c.created_at)}</span>
                   </div>
-                  <div
-                    style={{
-                      fontSize: 13,
-                      color: 'var(--text)',
-                      lineHeight: 1.5,
-                      background: 'oklch(96.5% 0.008 75)',
-                      border: '1px solid var(--border)',
-                      borderRadius: '4px 10px 10px 10px',
-                      padding: '7px 11px',
-                    }}
-                  >
-                    {c.body}
-                  </div>
+                  <div className="ts-bubble ss-small">{c.body}</div>
                 </div>
               </div>
             ))}
 
-            <div style={{ display: 'flex', gap: 8, paddingLeft: 37, marginTop: 6 }}>
+            <div className="ss-row ts-nowrap">
               <input
                 value={replies[item.id] ?? ''}
                 onChange={(e) => setReplies((p) => ({ ...p, [item.id]: e.target.value }))}
@@ -910,30 +700,9 @@ function CommentsTab({ state }: { state: EditorState }): JSX.Element {
                   if (e.key === 'Enter') void postReply(item.id);
                 }}
                 placeholder="Reply…"
-                style={{
-                  flex: 1,
-                  border: '1.5px solid var(--border)',
-                  borderRadius: 20,
-                  padding: '6px 12px',
-                  fontSize: 12.5,
-                  background: 'var(--bg)',
-                  color: 'var(--text)',
-                  outline: 'none',
-                }}
+                className="ss-input"
               />
-              <button
-                onClick={() => void postReply(item.id)}
-                style={{
-                  padding: '6px 12px',
-                  borderRadius: 20,
-                  border: 'none',
-                  background: 'var(--accent)',
-                  color: '#fff',
-                  fontSize: 12,
-                  cursor: 'pointer',
-                  fontWeight: 600,
-                }}
-              >
+              <button onClick={() => void postReply(item.id)} className="ss-btn">
                 Post
               </button>
             </div>
@@ -956,6 +725,8 @@ function relativeTime(iso: string): string {
   if (days < 7) return `${days}d ago`;
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
+
+const LAYERS = 'M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5';
 
 // ─── AI tab ──────────────────────────────────────────────────────────────────
 
@@ -990,54 +761,18 @@ function AiTab({ state }: { state: EditorState }): JSX.Element {
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      <div style={{ flex: 1, overflowY: 'auto', padding: '16px 20px' }}>
+    <div className="ts-column">
+      <div className="ts-scroll ts-grow">
         {aiMessages.length === 0 && aiSuggestions.length === 0 && (
-          <div style={{ textAlign: 'center', marginTop: 20 }}>
-            <div
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: '50%',
-                background: 'var(--accent)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                margin: '0 auto 12px',
-              }}
-            >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="white"
-                strokeWidth="2"
-              >
-                <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-              </svg>
+          <div className="ss-empty">
+            <div className="ts-ai">
+              <Svg d={LAYERS} size={20} />
             </div>
-            <div
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontSize: 18,
-                color: 'var(--text)',
-                marginBottom: 6,
-              }}
-            >
-              Tripsheet AI
-            </div>
-            <div
-              style={{
-                fontSize: 12.5,
-                color: 'var(--text-muted)',
-                marginBottom: 20,
-                lineHeight: 1.6,
-              }}
-            >
+            <div className="ts-h2">Tripsheet AI</div>
+            <div className="ss-muted ss-small">
               Accepted suggestions fly straight into your timeline.
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+            <div className="ss-stack ts-full">
               {starters.map((s) => (
                 <button
                   key={s}
@@ -1045,24 +780,7 @@ function AiTab({ state }: { state: EditorState }): JSX.Element {
                     if (!aiLoading) void sendAiMessage(s);
                   }}
                   disabled={aiLoading}
-                  style={{
-                    padding: '9px 14px',
-                    borderRadius: 8,
-                    border: '1.5px solid var(--border)',
-                    background: 'var(--surface)',
-                    color: 'var(--text)',
-                    fontSize: 12.5,
-                    cursor: aiLoading ? 'default' : 'pointer',
-                    textAlign: 'left',
-                    transition: 'border-color 0.15s',
-                    opacity: aiLoading ? 0.5 : 1,
-                  }}
-                  onMouseEnter={(e) => {
-                    if (!aiLoading) e.currentTarget.style.borderColor = 'var(--accent)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.borderColor = 'var(--border)';
-                  }}
+                  className="ss-btn ts-left"
                 >
                   {s}
                 </button>
@@ -1072,129 +790,33 @@ function AiTab({ state }: { state: EditorState }): JSX.Element {
         )}
 
         {aiMessages.map((m, i) => (
-          <div
-            key={i}
-            style={{
-              marginBottom: 12,
-              display: 'flex',
-              justifyContent: m.role === 'user' ? 'flex-end' : 'flex-start',
-              gap: 8,
-            }}
-          >
+          <div key={i} className={m.role === 'user' ? 'ts-chat ts-mine' : 'ts-chat'}>
             {m.role === 'assistant' && (
-              <div
-                style={{
-                  width: 26,
-                  height: 26,
-                  borderRadius: '50%',
-                  background: 'var(--accent)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                  marginTop: 2,
-                }}
-              >
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="white"
-                  strokeWidth="2"
-                >
-                  <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-                </svg>
+              <div className="ts-ai">
+                <Svg d={LAYERS} size={14} />
               </div>
             )}
-            <div
-              style={{
-                maxWidth: '82%',
-                padding: '9px 13px',
-                borderRadius: m.role === 'user' ? '12px 12px 3px 12px' : '12px 12px 12px 3px',
-                background: m.role === 'user' ? 'var(--accent)' : 'oklch(96.5% 0.008 75)',
-                color: m.role === 'user' ? '#fff' : 'var(--text)',
-                fontSize: 13,
-                lineHeight: 1.55,
-                border: m.role === 'user' ? 'none' : '1px solid var(--border)',
-                whiteSpace: 'pre-wrap',
-              }}
-            >
-              {m.content}
-            </div>
+            <div className="ts-bubble ss-small">{m.content}</div>
           </div>
         ))}
 
         {aiLoading && (
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12 }}>
-            <div
-              style={{
-                width: 26,
-                height: 26,
-                borderRadius: '50%',
-                background: 'var(--accent)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-              }}
-            >
-              <svg
-                width="12"
-                height="12"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="white"
-                strokeWidth="2"
-              >
-                <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-              </svg>
+          <div className="ts-chat">
+            <div className="ts-ai">
+              <Svg d={LAYERS} size={14} />
             </div>
-            <div
-              style={{
-                padding: '9px 14px',
-                borderRadius: '12px 12px 12px 3px',
-                background: 'oklch(96.5% 0.008 75)',
-                border: '1px solid var(--border)',
-                display: 'flex',
-                gap: 5,
-                alignItems: 'center',
-              }}
-            >
-              {[0, 1, 2].map((i) => (
-                <div
-                  key={i}
-                  style={{
-                    width: 6,
-                    height: 6,
-                    borderRadius: '50%',
-                    background: 'var(--accent)',
-                    animation: `pulse 1.2s ease-in-out ${i * 0.2}s infinite`,
-                  }}
-                />
-              ))}
+            <div className="ts-bubble ts-thinking">
+              <span />
+              <span />
+              <span />
             </div>
           </div>
         )}
 
         {aiSuggestions.length > 0 && (
-          <div style={{ marginTop: 14 }}>
-            <div
-              style={{
-                fontSize: 10.5,
-                fontWeight: 700,
-                letterSpacing: '0.08em',
-                textTransform: 'uppercase',
-                color: 'var(--text-muted)',
-                marginBottom: 10,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-              }}
-            >
-              <div style={{ flex: 1, height: 1, background: 'var(--border)' }} />
+          <div>
+            <div className="ts-rule">
               {aiSuggestions.length} suggestion{aiSuggestions.length !== 1 ? 's' : ''}
-              <div style={{ flex: 1, height: 1, background: 'var(--border)' }} />
             </div>
             {aiSuggestions.map((s) => (
               <SuggestionCard
@@ -1213,8 +835,8 @@ function AiTab({ state }: { state: EditorState }): JSX.Element {
         <div ref={endRef} />
       </div>
 
-      <div style={{ padding: '12px 20px', borderTop: '1px solid var(--border)', flexShrink: 0 }}>
-        <div style={{ display: 'flex', gap: 8 }}>
+      <div className="ts-composer">
+        <div className="ss-row ts-nowrap">
           <input
             value={input}
             onChange={(e) => setInput(e.target.value)}
@@ -1222,49 +844,16 @@ function AiTab({ state }: { state: EditorState }): JSX.Element {
               if (e.key === 'Enter') send();
             }}
             placeholder="Ask about your trip…"
-            style={{
-              flex: 1,
-              border: '1.5px solid var(--border)',
-              borderRadius: 10,
-              padding: '9px 13px',
-              fontSize: 13,
-              background: 'var(--bg)',
-              color: 'var(--text)',
-              outline: 'none',
-              transition: 'border-color 0.15s',
-            }}
-            onFocus={(e) => {
-              e.target.style.borderColor = 'var(--accent)';
-            }}
-            onBlur={(e) => {
-              e.target.style.borderColor = 'var(--border)';
-            }}
+            className="ss-input"
           />
           <button
+            type="button"
             onClick={send}
+            aria-label="Send"
             disabled={aiLoading || !input.trim()}
-            style={{
-              padding: '9px 14px',
-              borderRadius: 10,
-              border: 'none',
-              background: input.trim() && !aiLoading ? 'var(--accent)' : 'var(--border)',
-              color: input.trim() && !aiLoading ? '#fff' : 'var(--text-muted)',
-              cursor: input.trim() && !aiLoading ? 'pointer' : 'default',
-              display: 'flex',
-              alignItems: 'center',
-              transition: 'all 0.15s',
-            }}
+            className="ss-btn ss-btn-primary ss-btn-icon"
           >
-            <svg
-              width="15"
-              height="15"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-            >
-              <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" />
-            </svg>
+            <Svg d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" />
           </button>
         </div>
       </div>
@@ -1295,12 +884,12 @@ function parsePayload(s: Suggestion): Record<string, unknown> {
   }
 }
 
-const KIND_LABEL: Record<Suggestion['kind'], { label: string; hue: number; verb: string }> = {
-  add_item: { label: 'Add', hue: 160, verb: 'Add' },
-  modify_item: { label: 'Edit', hue: 45, verb: 'Apply' },
-  remove_item: { label: 'Remove', hue: 15, verb: 'Remove' },
-  move_item: { label: 'Move', hue: 260, verb: 'Move' },
-  note: { label: 'Note', hue: 75, verb: 'Dismiss' },
+const KIND_LABEL: Record<Suggestion['kind'], string> = {
+  add_item: 'Add',
+  modify_item: 'Edit',
+  remove_item: 'Remove',
+  move_item: 'Move',
+  note: 'Note',
 };
 
 function SuggestionCard({
@@ -1322,7 +911,6 @@ function SuggestionCard({
   const target = suggestion.target_item_id
     ? (items.find((it) => it.id === suggestion.target_item_id) ?? null)
     : null;
-  const meta = KIND_LABEL[suggestion.kind];
   const [flying, setFlying] = useState<'idle' | 'accept' | 'reject'>('idle');
 
   const accept = (): void => {
@@ -1343,80 +931,42 @@ function SuggestionCard({
     suggestion.kind === 'move_item';
 
   return (
-    <div
-      style={{
-        background: 'var(--surface)',
-        border: '1.5px solid var(--border)',
-        borderLeft: `3px solid oklch(60% 0.13 ${meta.hue})`,
-        borderRadius: 12,
-        padding: '14px 16px',
-        marginBottom: 10,
-        transform:
-          flying === 'accept'
-            ? 'translateX(50px) scale(0.95)'
-            : flying === 'reject'
-              ? 'translateX(-50px) scale(0.95)'
-              : 'none',
-        opacity: flying === 'idle' ? 1 : 0,
-        transition: 'all 0.28s ease',
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-        <span
-          style={{
-            fontSize: 10,
-            fontWeight: 700,
-            letterSpacing: '0.08em',
-            textTransform: 'uppercase',
-            color: `oklch(40% 0.12 ${meta.hue})`,
-            background: `oklch(95% 0.05 ${meta.hue})`,
-            padding: '2px 8px',
-            borderRadius: 4,
-          }}
-        >
-          {meta.label}
-        </span>
+    <div className={`ss-panel ts-suggestion${flying === 'idle' ? '' : ` ts-${flying}`}`}>
+      <div className="ss-row ts-block">
+        <span className="ss-tag">{KIND_LABEL[suggestion.kind]}</span>
         {suggestion.kind === 'add_item' &&
           typeof payload.kind === 'string' &&
-          payload.kind in KIND_META && <TypePill kind={payload.kind as ItemKind} small />}
-        {target && <TypePill kind={target.kind} small />}
+          payload.kind in KIND_META && <TypePill kind={payload.kind as ItemKind} />}
+        {target && <TypePill kind={target.kind} />}
       </div>
 
       <SuggestionBody kind={suggestion.kind} payload={payload} target={target} days={days} />
 
-      <div
-        style={{
-          fontSize: 12,
-          color: 'var(--text-muted)',
-          lineHeight: 1.5,
-          margin: '10px 0',
-          padding: '7px 10px',
-          background: 'var(--bg)',
-          borderRadius: 7,
-        }}
-      >
-        {suggestion.rationale}
-      </div>
+      <div className="ts-note-box ss-stack">{suggestion.rationale}</div>
 
-      <div style={{ display: 'flex', gap: 7 }}>
-        <button onClick={reject} style={suggBtn('reject')}>
-          ✕ Skip
+      <div className="ss-row ts-nowrap">
+        <button onClick={reject} className="ss-btn ss-btn-sm ss-btn-ghost ts-grow">
+          Skip
         </button>
         {modifiable && (
-          <button onClick={() => onModify(suggestion)} style={suggBtn('modify')}>
-            ✎ Edit
+          <button onClick={() => onModify(suggestion)} className="ss-btn ss-btn-sm ts-grow">
+            Edit
           </button>
         )}
-        <button onClick={accept} disabled={!acceptable} style={suggBtn('accept')}>
+        <button
+          onClick={accept}
+          disabled={!acceptable}
+          className="ss-btn ss-btn-sm ss-btn-primary ts-grow"
+        >
           {suggestion.kind === 'remove_item'
-            ? '🗑 Remove'
+            ? 'Remove'
             : suggestion.kind === 'move_item'
-              ? '→ Move'
+              ? 'Move'
               : suggestion.kind === 'modify_item'
-                ? '✓ Apply'
+                ? 'Apply'
                 : suggestion.kind === 'note'
-                  ? '✓ Got it'
-                  : '+ Add'}
+                  ? 'Got it'
+                  : 'Add'}
         </button>
       </div>
     </div>
@@ -1440,42 +990,26 @@ function SuggestionBody({
     const title = String(payload.title ?? '(untitled)');
     return (
       <div>
-        <div
-          style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)', letterSpacing: '-0.02em' }}
-        >
-          {title}
-        </div>
-        {str('location') && (
-          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
-            {str('location')}
-          </div>
-        )}
+        <div className="ts-strong">{title}</div>
+        {str('location') && <div className="ss-muted ss-small">{str('location')}</div>}
         {(str('start_time') || str('day_date')) && (
-          <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 6 }}>
+          <div className="ss-muted ss-small">
             {dayLabel(str('day_date'), days)}
             {str('start_time') ? ` · ${str('start_time')}` : ''}
           </div>
         )}
-        {str('notes') && (
-          <div style={{ fontSize: 12, color: 'var(--text)', marginTop: 6, fontStyle: 'italic' }}>
-            {str('notes')}
-          </div>
-        )}
+        {str('notes') && <div className="ss-small ts-italic">{str('notes')}</div>}
       </div>
     );
   }
 
   if (kind === 'note') {
-    return (
-      <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>
-        {str('title') || 'Note'}
-      </div>
-    );
+    return <div className="ts-strong">{str('title') || 'Note'}</div>;
   }
 
   if (!target) {
     return (
-      <div style={{ fontSize: 12.5, color: 'oklch(50% 0.14 25)' }}>
+      <div className="ss-small ts-bad-text">
         Target item not found (id {payload.target_item_id ? String(payload.target_item_id) : '?'}).
       </div>
     );
@@ -1484,18 +1018,8 @@ function SuggestionBody({
   if (kind === 'remove_item') {
     return (
       <div>
-        <div
-          style={{
-            fontSize: 14,
-            fontWeight: 600,
-            color: 'var(--text-muted)',
-            textDecoration: 'line-through',
-            textDecorationColor: 'oklch(55% 0.15 25)',
-          }}
-        >
-          {target.title}
-        </div>
-        <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 3 }}>
+        <div className="ts-struck ts-strong">{target.title}</div>
+        <div className="ss-muted ss-small">
           {target.day_date}
           {target.start_time ? ` · ${target.start_time}` : ''}
           {target.location ? ` · ${target.location}` : ''}
@@ -1509,24 +1033,14 @@ function SuggestionBody({
     const toTime = str('start_time') || target.start_time || '';
     return (
       <div>
-        <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>{target.title}</div>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            marginTop: 6,
-            fontSize: 12,
-            color: 'var(--text-muted)',
-            fontVariantNumeric: 'tabular-nums',
-          }}
-        >
+        <div className="ts-strong">{target.title}</div>
+        <div className="ss-row ss-small ss-muted">
           <span>
             {target.day_date}
             {target.start_time ? ` · ${target.start_time}` : ''}
           </span>
-          <span style={{ color: 'var(--accent)' }}>→</span>
-          <span style={{ color: 'var(--text)', fontWeight: 600 }}>
+          <span>→</span>
+          <span className="ts-strong">
             {toDay}
             {toTime ? ` · ${toTime}` : ''}
           </span>
@@ -1541,19 +1055,19 @@ function SuggestionBody({
   );
   return (
     <div>
-      <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>{target.title}</div>
-      <div style={{ marginTop: 6, fontSize: 12, lineHeight: 1.6 }}>
+      <div className="ts-strong">{target.title}</div>
+      <div className="ss-small">
         {diffKeys.length === 0 ? (
-          <span style={{ color: 'var(--text-muted)' }}>(no visible changes)</span>
+          <span className="ss-muted">(no visible changes)</span>
         ) : (
           diffKeys.map((k) => (
             <div key={k}>
-              <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>{k}: </span>
-              <span style={{ color: 'var(--text-muted)', textDecoration: 'line-through' }}>
+              <span className="ss-muted">{k}: </span>
+              <span className="ts-struck">
                 {formatVal((target as unknown as Record<string, unknown>)[k])}
               </span>
-              <span style={{ color: 'var(--text-muted)', margin: '0 6px' }}>→</span>
-              <span style={{ color: 'var(--text)', fontWeight: 600 }}>{formatVal(payload[k])}</span>
+              <span className="ss-muted">→</span>
+              <span className="ts-strong">{formatVal(payload[k])}</span>
             </div>
           ))
         )}
@@ -1572,34 +1086,6 @@ function dayLabel(date: string, days: { date: string; label: string }[]): string
   return days.find((d) => d.date === date)?.label ?? date;
 }
 
-function suggBtn(variant: 'accept' | 'modify' | 'reject'): React.CSSProperties {
-  const base: React.CSSProperties = {
-    flex: 1,
-    padding: '7px 0',
-    borderRadius: 7,
-    fontSize: 12.5,
-    cursor: 'pointer',
-    fontWeight: 700,
-    border: '1.5px solid',
-    transition: 'all 0.15s',
-  };
-  if (variant === 'accept') {
-    return {
-      ...base,
-      background: 'var(--accent)',
-      color: '#fff',
-      borderColor: 'var(--accent)',
-      flex: 1.3,
-    };
-  }
-  return {
-    ...base,
-    background: 'transparent',
-    color: 'var(--text-muted)',
-    borderColor: 'var(--border)',
-  };
-}
-
 function ModifyModal({
   state,
   suggestion,
@@ -1616,94 +1102,53 @@ function ModifyModal({
   const set = (k: string, v: string): void => setPayload((p) => ({ ...p, [k]: v }));
   const dayDate = (typeof payload.day_date === 'string' && payload.day_date) || days[0]?.date || '';
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        background: 'oklch(15% 0.02 65 / 0.4)',
-        zIndex: 300,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div
-        style={{
-          background: 'var(--surface)',
-          borderRadius: 14,
-          padding: 26,
-          width: 380,
-          boxShadow: '0 20px 50px oklch(15% 0.04 65 / 0.2)',
-          border: '1px solid var(--border)',
-        }}
-      >
-        <div style={{ fontFamily: 'var(--font-display)', fontSize: 19, marginBottom: 18 }}>
-          Edit before adding
-        </div>
-        {(['title', 'location', 'start_time', 'notes'] as const).map((k) => (
-          <div key={k} style={{ marginBottom: 12 }}>
-            <label style={labelStyle}>
-              {k === 'start_time' ? 'Time' : k[0].toUpperCase() + k.slice(1)}
-            </label>
-            <input
-              value={(payload[k] as string) ?? ''}
-              onChange={(e) => set(k, e.target.value)}
-              type={k === 'start_time' ? 'time' : 'text'}
-              style={inputStyle}
-            />
-          </div>
-        ))}
-        <div style={{ marginBottom: 18 }}>
-          <label style={labelStyle}>Add to Day</label>
-          <select
-            value={dayDate}
-            onChange={(e) => set('day_date', e.target.value)}
-            style={inputStyle}
-          >
-            {days.map((d) => (
-              <option key={d.date} value={d.date}>
-                {d.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div style={{ display: 'flex', gap: 9, justifyContent: 'flex-end' }}>
-          <button
-            onClick={onClose}
-            style={{
-              padding: '9px 16px',
-              borderRadius: 8,
-              border: '1.5px solid var(--border)',
-              background: 'transparent',
-              fontSize: 13,
-              cursor: 'pointer',
-              color: 'var(--text-muted)',
-            }}
-          >
+    <Modal
+      title="Edit before adding"
+      onClose={onClose}
+      actions={
+        <>
+          <button type="button" onClick={onClose} className="ss-btn">
             Cancel
           </button>
           <button
+            type="button"
             // On failure the modal stays open with the edits (a refused accept shows a toast).
             onClick={() => void onSave({ ...payload, day_date: dayDate }).catch(() => undefined)}
-            style={{
-              padding: '9px 16px',
-              borderRadius: 8,
-              border: 'none',
-              background: 'var(--accent)',
-              color: '#fff',
-              fontSize: 13,
-              cursor: 'pointer',
-              fontWeight: 700,
-            }}
+            className="ss-btn ss-btn-primary"
           >
             Add
           </button>
+        </>
+      }
+    >
+      {(['title', 'location', 'start_time', 'notes'] as const).map((k) => (
+        <div key={k} className="ss-field">
+          <label className="ss-label">
+            {k === 'start_time' ? 'Time' : k[0].toUpperCase() + k.slice(1)}
+          </label>
+          <input
+            value={(payload[k] as string) ?? ''}
+            onChange={(e) => set(k, e.target.value)}
+            type={k === 'start_time' ? 'time' : 'text'}
+            className="ss-input"
+          />
         </div>
+      ))}
+      <div className="ss-field">
+        <label className="ss-label">Add to Day</label>
+        <select
+          value={dayDate}
+          onChange={(e) => set('day_date', e.target.value)}
+          className="ss-input"
+        >
+          {days.map((d) => (
+            <option key={d.date} value={d.date}>
+              {d.label}
+            </option>
+          ))}
+        </select>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -1739,38 +1184,17 @@ function PdfTab({ state }: { state: EditorState }): JSX.Element {
   }, [docs, refreshDocs]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      <div
-        style={{
-          display: 'flex',
-          gap: 6,
-          padding: '10px 16px',
-          alignItems: 'center',
-          borderBottom: '1px solid var(--border)',
-          flexShrink: 0,
-        }}
-      >
-        <div style={{ display: 'flex', gap: 6, overflowX: 'auto', flex: 1 }}>
+    <div className="ts-column">
+      <div className="ts-docbar">
+        <div className="ts-chips">
           {docs.map((d) => (
             <button
               key={d.id}
+              type="button"
+              className="ss-chip"
+              aria-pressed={selected?.id === d.id}
               onClick={() => setSelected(d)}
               title={d.parse_status === 'error' && d.parse_error ? d.parse_error : d.title}
-              style={{
-                padding: '6px 12px',
-                borderRadius: 16,
-                border: `1.5px solid ${selected?.id === d.id ? 'var(--accent)' : 'var(--border)'}`,
-                background: selected?.id === d.id ? 'oklch(97% 0.02 75)' : 'transparent',
-                color: selected?.id === d.id ? 'var(--accent)' : 'var(--text-muted)',
-                fontSize: 12,
-                fontWeight: 600,
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-                transition: 'all 0.15s',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-              }}
             >
               {d.title}
               <ParseBadge status={d.parse_status} />
@@ -1787,22 +1211,9 @@ function PdfTab({ state }: { state: EditorState }): JSX.Element {
             }}
           />
         )}
-        <button
-          onClick={() => setUploadOpen(true)}
-          style={{
-            padding: '6px 12px',
-            borderRadius: 16,
-            border: '1.5px solid var(--accent)',
-            background: 'var(--accent)',
-            color: '#fff',
-            fontSize: 12,
-            fontWeight: 700,
-            cursor: 'pointer',
-            whiteSpace: 'nowrap',
-            flexShrink: 0,
-          }}
-        >
-          + Upload
+        <button onClick={() => setUploadOpen(true)} className="ss-btn ss-btn-sm">
+          <Icon name="plus" size={15} />
+          Upload
         </button>
       </div>
       {selected ? (
@@ -1813,38 +1224,15 @@ function PdfTab({ state }: { state: EditorState }): JSX.Element {
             key={selected.id}
             src={api.docFileUrl(selected.id)}
             title={selected.title}
-            style={{ flex: 1, border: 'none', background: '#fff' }}
+            className="ts-frame"
           />
         ) : (
-          <div
-            style={{
-              flex: 1,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: 32,
-              color: 'oklch(45% 0.12 25)',
-              fontSize: 13,
-              textAlign: 'center',
-            }}
-          >
+          <div className="ts-center ts-bad-text">
             Parse failed: {selected.parse_error ?? 'unknown error'}
           </div>
         )
       ) : (
-        <div
-          style={{
-            flex: 1,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 32,
-            color: 'var(--text-muted)',
-            fontSize: 13,
-            textAlign: 'center',
-            lineHeight: 1.6,
-          }}
-        >
+        <div className="ts-center">
           Upload a past itinerary or travel journal to reference it while planning.
         </div>
       )}
@@ -1875,6 +1263,7 @@ function ReimportButton({ state, doc }: { state: EditorState; doc: ReferenceDoc 
           ? `Click again — this deletes all ${itemCount} item${itemCount === 1 ? '' : 's'} and rebuilds from "${doc.title}"`
           : `Reimport from "${doc.title}" (rebuilds the trip from scratch)`
       }
+      className={confirming ? 'ss-btn ss-btn-sm ss-btn-delete' : 'ss-btn ss-btn-sm'}
       disabled={busy}
       onClick={() => {
         void (async () => {
@@ -1896,22 +1285,8 @@ function ReimportButton({ state, doc }: { state: EditorState; doc: ReferenceDoc 
           }
         })();
       }}
-      style={{
-        padding: '6px 10px',
-        borderRadius: 16,
-        border: '1.5px solid',
-        borderColor: confirming ? 'oklch(58% 0.16 65)' : 'var(--border)',
-        background: confirming ? 'oklch(58% 0.16 65)' : 'transparent',
-        color: confirming ? '#fff' : 'var(--text-muted)',
-        fontSize: 11.5,
-        lineHeight: 1,
-        cursor: busy ? 'default' : 'pointer',
-        flexShrink: 0,
-        fontWeight: 600,
-        opacity: busy ? 0.5 : 1,
-      }}
     >
-      {busy ? 'Working…' : confirming ? 'Confirm reimport' : '↻ Reimport'}
+      {busy ? 'Working…' : confirming ? 'Confirm reimport' : 'Reimport'}
     </button>
   );
 }
@@ -1932,6 +1307,10 @@ function DocDeleteButton({
           ? 'Click again to confirm — PDF, parsed items, and any pending suggestions will be removed'
           : `Delete "${doc.title}"`
       }
+      aria-label={confirming ? 'Confirm delete' : 'Delete PDF'}
+      className={
+        confirming ? 'ss-btn ss-btn-sm ss-btn-delete ts-x' : 'ss-btn ss-btn-sm ss-btn-danger ts-x'
+      }
       disabled={busy}
       onClick={() => {
         void (async () => {
@@ -1950,49 +1329,16 @@ function DocDeleteButton({
           }
         })();
       }}
-      style={{
-        padding: 0,
-        width: 26,
-        height: 26,
-        borderRadius: 16,
-        border: '1.5px solid',
-        borderColor: confirming ? 'oklch(58% 0.16 25)' : 'var(--border)',
-        background: confirming ? 'oklch(58% 0.16 25)' : 'transparent',
-        color: confirming ? '#fff' : 'var(--text-muted)',
-        fontSize: 14,
-        lineHeight: 1,
-        cursor: busy ? 'default' : 'pointer',
-        flexShrink: 0,
-        fontWeight: 600,
-      }}
     >
-      ×
+      <Icon name="close" size={14} />
     </button>
   );
 }
 
 function ParseBadge({ status }: { status: ReferenceDoc['parse_status'] }): JSX.Element | null {
   if (status === 'complete') return null;
-  const style: React.CSSProperties = {
-    fontSize: 9,
-    fontWeight: 700,
-    letterSpacing: '0.06em',
-    textTransform: 'uppercase',
-    padding: '1px 6px',
-    borderRadius: 8,
-  };
-  if (status === 'error') {
-    return (
-      <span style={{ ...style, background: 'oklch(93% 0.06 25)', color: 'oklch(45% 0.15 25)' }}>
-        err
-      </span>
-    );
-  }
-  return (
-    <span style={{ ...style, background: 'oklch(94% 0.04 75)', color: 'oklch(50% 0.08 75)' }}>
-      parsing…
-    </span>
-  );
+  if (status === 'error') return <span className="ss-tag ss-bad">Error</span>;
+  return <span className="ss-tag ss-warn">Parsing…</span>;
 }
 
 export function UploadDrawer({
@@ -2028,123 +1374,66 @@ export function UploadDrawer({
   };
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        background: 'oklch(15% 0.02 65 / 0.4)',
-        zIndex: 300,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div
-        style={{
-          background: 'var(--surface)',
-          borderRadius: 14,
-          padding: 26,
-          width: 420,
-          boxShadow: '0 20px 50px oklch(15% 0.04 65 / 0.2)',
-          border: '1px solid var(--border)',
-        }}
-      >
-        <div style={{ fontFamily: 'var(--font-display)', fontSize: 19, marginBottom: 18 }}>
-          Upload reference PDF
-        </div>
-
-        <div style={{ marginBottom: 14 }}>
-          <label style={labelStyle}>File</label>
-          <input
-            type="file"
-            accept="application/pdf"
-            onChange={(e) => {
-              const f = e.target.files?.[0] ?? null;
-              setFile(f);
-              if (f && !title) setTitle(f.name.replace(/\.pdf$/i, ''));
-            }}
-            style={{ fontSize: 13, color: 'var(--text)' }}
-          />
-        </div>
-
-        <div style={{ marginBottom: 14 }}>
-          <label style={labelStyle}>Title</label>
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Give it a name you'll recognize later"
-            style={inputStyle}
-          />
-        </div>
-
-        <div
-          style={{
-            fontSize: 12,
-            color: 'var(--text-muted)',
-            marginBottom: 18,
-            lineHeight: 1.5,
-            padding: '10px 12px',
-            borderRadius: 8,
-            background: 'oklch(97% 0.015 75)',
-            border: '1px dashed var(--border)',
-          }}
-        >
-          {tripId == null ? (
-            <>
-              Drop in any travel document. We'll figure out what it is —
-              <strong> itineraries become trips automatically</strong>, journals and notes go into
-              your reference library to inform future AI suggestions.
-            </>
-          ) : (
-            <>
-              Drop in a confirmation, an itinerary, or any travel doc.
-              <strong> Confirmations attach to matching items on this trip</strong>; itinerary lines
-              you don't already have appear as swipe-deck suggestions.
-            </>
-          )}
-        </div>
-
-        {error && (
-          <div style={{ fontSize: 12, color: 'oklch(45% 0.15 25)', marginBottom: 12 }}>{error}</div>
-        )}
-
-        <div style={{ display: 'flex', gap: 9, justifyContent: 'flex-end' }}>
-          <button
-            onClick={onClose}
-            disabled={busy}
-            style={{
-              padding: '9px 16px',
-              borderRadius: 8,
-              border: '1.5px solid var(--border)',
-              background: 'transparent',
-              fontSize: 13,
-              cursor: 'pointer',
-              color: 'var(--text-muted)',
-            }}
-          >
+    <Modal
+      title="Upload reference PDF"
+      onClose={onClose}
+      actions={
+        <>
+          <button type="button" onClick={onClose} disabled={busy} className="ss-btn">
             Cancel
           </button>
           <button
+            type="button"
             onClick={() => void submit()}
             disabled={busy || !file || !title.trim()}
-            style={{
-              padding: '9px 16px',
-              borderRadius: 8,
-              border: 'none',
-              background: busy || !file || !title.trim() ? 'var(--border)' : 'var(--accent)',
-              color: '#fff',
-              fontSize: 13,
-              fontWeight: 700,
-              cursor: busy || !file || !title.trim() ? 'default' : 'pointer',
-            }}
+            className="ss-btn ss-btn-primary"
           >
             {busy ? 'Uploading…' : 'Upload'}
           </button>
-        </div>
+        </>
+      }
+    >
+      <div className="ss-field ts-block">
+        <label className="ss-label">File</label>
+        <input
+          type="file"
+          accept="application/pdf"
+          onChange={(e) => {
+            const f = e.target.files?.[0] ?? null;
+            setFile(f);
+            if (f && !title) setTitle(f.name.replace(/\.pdf$/i, ''));
+          }}
+          className="ts-file"
+        />
       </div>
-    </div>
+
+      <div className="ss-field ts-block">
+        <label className="ss-label">Title</label>
+        <input
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="Give it a name you'll recognize later"
+          className="ss-input"
+        />
+      </div>
+
+      <div className="ts-note-box ts-block">
+        {tripId == null ? (
+          <>
+            Drop in any travel document. We'll figure out what it is —
+            <strong> itineraries become trips automatically</strong>, journals and notes go into
+            your reference library to inform future AI suggestions.
+          </>
+        ) : (
+          <>
+            Drop in a confirmation, an itinerary, or any travel doc.
+            <strong> Confirmations attach to matching items on this trip</strong>; itinerary lines
+            you don't already have appear as swipe-deck suggestions.
+          </>
+        )}
+      </div>
+
+      {error && <div className="ss-small ts-bad-text ts-block">{error}</div>}
+    </Modal>
   );
 }

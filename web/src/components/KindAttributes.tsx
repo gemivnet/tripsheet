@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, type ItemKind, type KindDef, type KindFieldDef } from '../api.js';
-import { inputStyle, labelStyle } from './shared.js';
 
 let kindsCache: KindDef[] | null = null;
 
@@ -76,35 +75,12 @@ export function KindAttributes({
   };
 
   return (
-    <div style={{ marginBottom: 18 }}>
-      <div
-        style={{ ...labelStyle, marginBottom: 4, display: 'flex', justifyContent: 'space-between' }}
-      >
+    <div className="ss-field ts-block">
+      <div className="ss-row ss-label">
         <span>{def.label} details</span>
-        {def.hint && (
-          <span
-            style={{
-              fontWeight: 400,
-              color: 'var(--text-muted)',
-              textTransform: 'none',
-              letterSpacing: 0,
-            }}
-          >
-            {def.hint}
-          </span>
-        )}
+        {def.hint && <span className="ss-hint ts-grow">{def.hint}</span>}
       </div>
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: '1fr 1fr',
-          gap: 8,
-          padding: 10,
-          border: '1.5px solid var(--border)',
-          borderRadius: 8,
-          background: 'oklch(98% 0.01 75)',
-        }}
-      >
+      <div className="ts-two ts-fields">
         {def.fields.map((field) => (
           <FieldInput
             key={field.name}
@@ -134,14 +110,14 @@ function FieldInput({
 
   if (field.type === 'select' && field.options) {
     return (
-      <div style={field.name === 'address' ? gridSpan2 : undefined}>
-        <label style={subLabel}>{field.label}</label>
+      <div className={field.name === 'address' ? 'ss-field ts-wide' : 'ss-field'}>
+        <label className="ss-label">{field.label}</label>
         <select
           value={v}
           onChange={(e) => {
             onChange(e.target.value || undefined);
           }}
-          style={inputStyle}
+          className="ss-input"
         >
           <option value="">—</option>
           {field.options.map((o) => (
@@ -175,36 +151,25 @@ function FieldInput({
 
   return (
     <div
-      style={
+      className={
         field.name === 'address' || field.name === 'venue_name' || field.name === 'property_name'
-          ? gridSpan2
-          : undefined
+          ? 'ss-field ts-wide'
+          : 'ss-field'
       }
     >
-      <label style={subLabel}>{field.label}</label>
+      <label className="ss-label">{field.label}</label>
       <input
         type={inputType}
         value={v}
         placeholder={field.placeholder}
         onChange={(e) => onChange(transform(e.target.value))}
         onBlur={onFlush}
-        style={{ ...inputStyle, textTransform: field.type === 'iata' ? 'uppercase' : undefined }}
+        className={field.type === 'iata' ? 'ss-input ts-upper' : 'ss-input'}
         maxLength={field.type === 'iata' ? 4 : undefined}
       />
     </div>
   );
 }
-
-const subLabel: React.CSSProperties = {
-  fontSize: 10,
-  fontWeight: 700,
-  letterSpacing: '0.06em',
-  textTransform: 'uppercase',
-  color: 'var(--text-muted)',
-  marginBottom: 2,
-  display: 'block',
-};
-const gridSpan2: React.CSSProperties = { gridColumn: 'span 2' };
 
 export function parseAttrs(json: string): Record<string, unknown> {
   try {

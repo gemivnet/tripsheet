@@ -12,7 +12,7 @@ import {
 import { ParticipantRibbon } from '../components/ParticipantRibbon.js';
 import { Timeline } from '../components/Timeline.js';
 import { RightPane, UploadDrawer } from '../components/RightPane.js';
-import { Avatar, addDays, buildDays, compareInDay } from '../components/shared.js';
+import { Avatar, Svg, addDays, buildDays, compareInDay } from '../components/shared.js';
 import { reorderDay } from '../components/reorder.js';
 import { parseAttrs } from '../components/KindAttributes.js';
 import type { EditorState, RightTab } from '../components/editor-state.js';
@@ -528,102 +528,36 @@ export function TripEditorPage({
   };
 
   if (!trip) {
-    return <div style={{ padding: 40, color: 'var(--text-muted)' }}>Loading…</div>;
+    return <div className="ts-center ss-muted">Loading…</div>;
   }
 
   const tripDays = days.length;
   const confirmed = items.filter((it) => !!it.confirmation).length;
 
   return (
-    <div
-      style={{ display: 'flex', flexDirection: 'column', height: '100vh', background: 'var(--bg)' }}
-    >
-      <header
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 14,
-          padding: '10px 22px',
-          borderBottom: '1px solid var(--border)',
-          background: 'var(--surface)',
-          flexShrink: 0,
-        }}
-      >
+    <div className="ts-app">
+      <header className="ts-header ts-editor-head">
         <button
           onClick={onBack}
           title="All trips"
-          style={{
-            background: 'none',
-            border: 'none',
-            cursor: 'pointer',
-            color: 'var(--text-muted)',
-            padding: 4,
-            display: 'flex',
-            alignItems: 'center',
-          }}
+          aria-label="All trips"
+          className="ss-btn ss-btn-sm ss-btn-ghost ts-x"
         >
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-          >
-            <path d="M19 12H5M12 19l-7-7 7-7" />
-          </svg>
+          <Svg d="M19 12H5M12 19l-7-7 7-7" />
         </button>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-          <div
-            style={{
-              width: 30,
-              height: 30,
-              borderRadius: 8,
-              background: 'var(--accent)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontFamily: 'var(--font-display)',
-              fontSize: 17,
-              fontWeight: 700,
-              color: '#fff',
-              letterSpacing: '-0.04em',
-            }}
-          >
+        <div className="ts-brand">
+          <span className="ts-mark" aria-hidden="true">
             t
-          </div>
-          <div
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontSize: 19,
-              fontWeight: 600,
-              color: 'var(--text)',
-              letterSpacing: '-0.03em',
-            }}
-          >
-            Tripsheet
-          </div>
+          </span>
+          Tripsheet
         </div>
 
-        <div style={{ height: 22, width: 1, background: 'var(--border)' }} />
+        <div className="ts-divider" />
 
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontSize: 17,
-              fontWeight: 600,
-              color: 'var(--text)',
-              letterSpacing: '-0.02em',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {trip.name}
-          </div>
-          <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 1 }}>
+        <div className="ts-grow ts-title-block">
+          <div className="ts-tripname ts-ellipsis">{trip.name}</div>
+          <div className="ss-small ss-muted ts-ellipsis">
             {trip.destination ?? 'No destination set'} · {trip.start_date} → {trip.end_date}
           </div>
         </div>
@@ -636,56 +570,23 @@ export function TripEditorPage({
           onFilter={setParticipantFilter}
         />
 
-        <div style={{ display: 'flex', gap: 7 }}>
+        <div className="ss-row ts-stats">
           <StatPill label="days" value={tripDays} />
           <StatPill label="items" value={items.length} />
           <StatPill label="confirmed" value={`${confirmed}/${items.length}`} />
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div className="ss-row ts-head-actions">
           <button
             onClick={() => setImportOpen(true)}
             title="Parse a PDF (confirmation, external itinerary, etc.) into swipeable suggestions"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '7px 14px',
-              borderRadius: 8,
-              border: '1.5px solid var(--accent)',
-              background: 'var(--accent)',
-              color: '#fff',
-              fontSize: 12.5,
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
+            className="ss-btn ss-btn-sm"
           >
-            <svg
-              width="13"
-              height="13"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-            >
-              <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12" />
-            </svg>
+            <Svg d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12" size={15} />
             Import PDF
           </button>
           <Avatar name={user.display_name} userId={user.id} size={30} />
-          <button
-            onClick={onLogout}
-            title="Log out"
-            style={{
-              background: 'none',
-              border: 'none',
-              cursor: 'pointer',
-              color: 'var(--text-muted)',
-              fontSize: 12,
-              padding: '6px 10px',
-              borderRadius: 6,
-            }}
-          >
+          <button onClick={onLogout} title="Log out" className="ss-btn ss-btn-sm ss-btn-ghost">
             Log out
           </button>
         </div>
@@ -703,15 +604,15 @@ export function TripEditorPage({
         />
       )}
 
-      <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
-        <div style={{ flex: '0 0 56%', borderRight: '1px solid var(--border)', minHeight: 0 }}>
+      <div className="ts-editor">
+        <div className="ts-left-pane">
           <Timeline
             state={
               activeFilter == null ? state : { ...state, items: timelineItems, days: timelineDays }
             }
           />
         </div>
-        <div style={{ flex: 1, minHeight: 0, background: 'var(--surface)' }}>
+        <div className="ts-right-pane">
           <RightPane state={state} />
         </div>
       </div>
@@ -721,31 +622,8 @@ export function TripEditorPage({
 
 function StatPill({ label, value }: { label: string; value: number | string }): JSX.Element {
   return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 6,
-        padding: '4px 10px',
-        borderRadius: 14,
-        background: 'var(--bg)',
-        border: '1px solid var(--border)',
-        fontSize: 11.5,
-      }}
-    >
-      <span style={{ fontWeight: 700, color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>
-        {value}
-      </span>
-      <span
-        style={{
-          color: 'var(--text-muted)',
-          letterSpacing: '0.04em',
-          textTransform: 'uppercase',
-          fontSize: 10,
-        }}
-      >
-        {label}
-      </span>
-    </div>
+    <span className="ss-tag">
+      <b>{value}</b> {label}
+    </span>
   );
 }
