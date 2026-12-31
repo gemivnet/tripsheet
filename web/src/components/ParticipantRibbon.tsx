@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { api, type Participant } from '../api.js';
 import { cssVars } from './shared.js';
-import { Icon } from 'stylesheet/react';
+import { Button, Confirm, Field, IconButton } from 'stylesheet/react';
+import { AppDialog } from './frame.js';
 
 /**
  * Trip-level participant manager — a row of colored chips with a "+"
- * to add and a small popover to rename / recolor / delete an existing
+ * to add and a dialog to rename / recolor / delete an existing
  * one. The actual per-item attendance is set in the item editor; this
  * just owns the master list.
  */
@@ -48,6 +49,8 @@ export function ParticipantRibbon({
           title={
             filter === p.id ? `${p.display_name} (timeline shows only their items)` : p.display_name
           }
+          type="button"
+          aria-label={p.display_name}
           className="ts-person"
           data-on={filter === p.id ? '' : undefined}
           style={cssVars({ '--hue': p.color_hue ?? 200 })}
@@ -69,17 +72,16 @@ export function ParticipantRibbon({
             }
           }}
           placeholder="Name"
-          className="ss-input ts-person-name"
+          aria-label="Name"
+          className="ss-input ss-input-sm ts-person-name"
         />
       ) : (
-        <button
+        <IconButton
+          icon="plus"
+          label="Add a participant"
+          size="sm"
           onClick={() => setAdding(true)}
-          title="Add a participant"
-          aria-label="Add a participant"
-          className="ss-btn ss-btn-sm ts-person-add"
-        >
-          <Icon name="plus" size={15} />
-        </button>
+        />
       )}
       {editing && (
         <ParticipantEditPopover
@@ -116,64 +118,62 @@ function ParticipantEditPopover({
 }): JSX.Element {
   const [name, setName] = useState(participant.display_name);
   const [hue, setHue] = useState(participant.color_hue ?? 200);
-  const [confirmDel, setConfirmDel] = useState(false);
 
   const save = async (): Promise<void> => {
     await api.updateParticipant(participant.id, { display_name: name, color_hue: hue });
     onChanged();
   };
   const remove = async (): Promise<void> => {
-    if (!confirmDel) {
-      setConfirmDel(true);
-      setTimeout(() => setConfirmDel(false), 3000);
-      return;
-    }
     await api.deleteParticipant(participant.id);
     onChanged();
   };
 
   return (
-    <div onClick={onClose} className="ts-catcher">
-      <div onClick={(e) => e.stopPropagation()} className="ss-panel ts-edit-person">
-        <input value={name} onChange={(e) => setName(e.target.value)} className="ss-input" />
+    <AppDialog
+      title={`Edit ${participant.display_name}`}
+      onClose={onClose}
+      actions={
+        <>
+          <Confirm
+            question={`Remove ${participant.display_name}?`}
+            action="Remove"
+            onConfirm={() => void remove()}
+          >
+            Remove
+          </Confirm>
+          <div className="ts-grow" />
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" onClick={() => void save()}>
+            Save
+          </Button>
+        </>
+      }
+    >
+      <Field label="Name" value={name} onChange={(e) => setName(e.target.value)} />
+      <label className="ss-field">
+        <span className="ss-label">Color</span>
         <input
           type="range"
+          className="ts-range"
           min={0}
           max={360}
           step={5}
           value={hue}
           onChange={(e) => setHue(Number(e.target.value))}
         />
-        <div className="ss-row">
-          <div className="ts-person" style={cssVars({ '--hue': hue })}>
-            {initials(name)}
-          </div>
-          <span className="ss-muted ss-small">preview</span>
+      </label>
+      <div className="ss-row">
+        <div className="ts-person" style={cssVars({ '--hue': hue })}>
+          {initials(name)}
         </div>
-        <button onClick={() => onFilter(!filtered)} className="ss-btn ss-btn-sm ts-left">
-          {filtered
-            ? 'Show everyone on the timeline'
-            : `Show only ${participant.display_name}'s items`}
-        </button>
-        <div className="ss-row">
-          <button onClick={() => void save()} className="ss-btn ss-btn-sm ss-btn-primary">
-            Save
-          </button>
-          <button
-            onClick={() => void remove()}
-            className={
-              confirmDel ? 'ss-btn ss-btn-sm ss-btn-delete' : 'ss-btn ss-btn-sm ss-btn-danger'
-            }
-          >
-            {confirmDel ? 'Click again' : 'Remove'}
-          </button>
-          <div className="ts-grow" />
-          <button onClick={onClose} className="ss-btn ss-btn-sm ss-btn-ghost">
-            Cancel
-          </button>
-        </div>
+        <span className="ss-muted ss-small">preview</span>
       </div>
-    </div>
+      <Button onClick={() => onFilter(!filtered)}>
+        {filtered
+          ? 'Show everyone on the timeline'
+          : `Show only ${participant.display_name}'s items`}
+      </Button>
+    </AppDialog>
   );
 }
 

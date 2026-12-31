@@ -1,6 +1,16 @@
 import { useEffect, useState } from 'react';
 import { api, type ReferenceDoc, type Trip } from '../api.js';
-import { Icon } from 'stylesheet/react';
+import {
+  Button,
+  Confirm,
+  EmptyState,
+  Field,
+  PageHeader,
+  Panel,
+  Skeleton,
+  Tag,
+  notify,
+} from 'stylesheet/react';
 import { UploadDrawer } from '../components/RightPane.js';
 
 export function TripsPage({
@@ -49,40 +59,56 @@ export function TripsPage({
     return () => clearInterval(t);
   }, [docs]);
 
+  const upload = (
+    <Button size="sm" icon="upload" onClick={() => setUploadOpen(true)}>
+      Upload PDF
+    </Button>
+  );
+
   return (
-    <div className="ts-page">
-      <div className="ss-pagehead">
-        <h1>Your trips</h1>
-        {!creating && trips.length > 0 && (
-          <button className="ss-btn ss-btn-primary" onClick={() => setCreating(true)}>
-            <Icon name="plus" />
-            New trip
-          </button>
-        )}
-      </div>
+    <>
+      <PageHeader
+        title="Your trips"
+        actions={
+          !creating && trips.length > 0 ? (
+            <Button variant="primary" icon="plus" onClick={() => setCreating(true)}>
+              New trip
+            </Button>
+          ) : undefined
+        }
+      />
 
       {loading ? (
-        <div className="ss-panel ss-empty">Loading…</div>
-      ) : trips.length === 0 && !creating ? (
-        <div className="ss-panel ss-empty">
-          <h2 className="ts-h2">No trips yet.</h2>
-          <p>Start with a name, dates, and where you&apos;re headed.</p>
-          <button className="ss-btn ss-btn-primary" onClick={() => setCreating(true)}>
-            <Icon name="plus" />
-            Plan your first trip
-          </button>
+        <div className="ss-stack" role="status">
+          <span className="ss-sr">Loading…</span>
+          <Skeleton height={44} />
+          <Skeleton height={44} />
         </div>
+      ) : trips.length === 0 ? (
+        !creating && (
+          <EmptyState
+            action={
+              <Button variant="primary" icon="plus" onClick={() => setCreating(true)}>
+                Plan your first trip
+              </Button>
+            }
+          >
+            No trips yet. Start with a name, dates, and where you&apos;re headed.
+          </EmptyState>
+        )
       ) : (
-        <div className="ts-list">
-          {trips.map((t) => (
-            <TripCard
-              key={t.id}
-              trip={t}
-              onOpen={() => onOpen(t.slug ?? t.id)}
-              onDeleted={refreshTrips}
-            />
-          ))}
-        </div>
+        <Panel>
+          <ul className="ss-rows ts-list">
+            {trips.map((t) => (
+              <TripRow
+                key={t.id}
+                trip={t}
+                onOpen={() => onOpen(t.slug ?? t.id)}
+                onDeleted={refreshTrips}
+              />
+            ))}
+          </ul>
+        </Panel>
       )}
 
       {creating && (
@@ -99,27 +125,25 @@ export function TripsPage({
       )}
 
       <div className="ts-section">
-        <div className="ss-pagehead">
-          <h2 className="ts-h2">Reference library</h2>
-          <button onClick={() => setUploadOpen(true)} className="ss-btn">
-            <Icon name="plus" />
-            Upload PDF
-          </button>
-        </div>
-
         {docs.length === 0 ? (
-          <div className="ss-panel ss-empty">
-            <p>
+          <>
+            <div className="ss-panel-head">
+              <h2 className="ss-panel-title">Reference library</h2>
+              {upload}
+            </div>
+            <p className="ss-muted">
               Upload past itineraries or travel journals — the AI will use them as priors for
               suggestions on every trip.
             </p>
-          </div>
+          </>
         ) : (
-          <div className="ts-list">
-            {docs.map((d) => (
-              <DocRow key={d.id} doc={d} onReparsed={refreshDocs} onOpenTrip={onOpen} />
-            ))}
-          </div>
+          <Panel title="Reference library" actions={upload}>
+            <ul className="ss-rows ts-list ts-docs">
+              {docs.map((d) => (
+                <DocRow key={d.id} doc={d} onReparsed={refreshDocs} onOpenTrip={onOpen} />
+              ))}
+            </ul>
+          </Panel>
         )}
       </div>
 
@@ -133,11 +157,38 @@ export function TripsPage({
           }}
         />
       )}
-    </div>
+    </>
   );
 }
 
-function TripCard({
+/** A link that opens inside the SPA, and still opens in a new tab when asked to. */
+function TripLink({
+  to,
+  onOpen,
+  className,
+  children,
+}: {
+  to: number | string;
+  onOpen: () => void;
+  className: string;
+  children: React.ReactNode;
+}): JSX.Element {
+  return (
+    <a
+      href={`/t/${to}`}
+      className={className}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        onOpen();
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
+function TripRow({
   trip,
   onOpen,
   onDeleted,
@@ -146,60 +197,36 @@ function TripCard({
   onOpen: () => void;
   onDeleted: () => Promise<void>;
 }): JSX.Element {
-  const [confirming, setConfirming] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const remove = async (): Promise<void> => {
+    try {
+      await api.deleteTrip(trip.id);
+      await onDeleted();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Could not delete this trip.', { tone: 'bad' });
+    }
+  };
   return (
-    <div className="ss-panel ts-trip" onClick={() => !confirming && onOpen()}>
-      <h3 className="ts-h3">{trip.name}</h3>
-      {error !== null && (
-        <div role="alert" className="ss-small ts-bad-text">
-          {error}
-        </div>
-      )}
-      <div className="ss-small ss-muted">
-        {trip.start_date} → {trip.end_date}
-        {trip.destination ? ` · ${trip.destination}` : ''}
-      </div>
-      <button
-        title={
-          confirming
-            ? 'Click again to confirm — trip & all items will be deleted'
-            : 'Delete this trip'
-        }
-        onClick={(e) => {
-          // Synchronous, and stays outside the async body on purpose: propagation is
-          // decided during dispatch, so this must not depend on when the IIFE runs.
-          e.stopPropagation();
-          void (async () => {
-            if (!confirming) {
-              setConfirming(true);
-              setTimeout(() => setConfirming(false), 3000);
-              return;
-            }
-            setBusy(true);
-            try {
-              await api.deleteTrip(trip.id);
-              await onDeleted();
-            } catch (err) {
-              // Previously try/finally with no catch: a failed delete rejected into
-              // nothing, the card stayed put, and the user got no indication why.
-              setError(err instanceof Error ? err.message : 'Could not delete this trip.');
-            } finally {
-              setBusy(false);
-              setConfirming(false);
-            }
-          })();
-        }}
-        disabled={busy}
-        aria-label={confirming ? 'Confirm delete' : 'Delete this trip'}
-        className={
-          confirming ? 'ss-btn ss-btn-sm ss-btn-delete ts-x' : 'ss-btn ss-btn-sm ss-btn-ghost ts-x'
-        }
-      >
-        <Icon name="close" size={14} />
-      </button>
-    </div>
+    <li>
+      <span className="grow">
+        <TripLink to={trip.slug ?? trip.id} onOpen={onOpen} className="ts-rowlink">
+          {trip.name}
+        </TripLink>
+        <span className="sub">
+          {trip.start_date} → {trip.end_date}
+          {trip.destination ? ` · ${trip.destination}` : ''}
+        </span>
+      </span>
+      <span className="ss-row ts-rowactions">
+        <Confirm
+          size="sm"
+          question={`Delete ${trip.name} and all its items?`}
+          action="Delete"
+          onConfirm={() => void remove()}
+        >
+          Delete
+        </Confirm>
+      </span>
+    </li>
   );
 }
 
@@ -213,23 +240,14 @@ function DocRow({
   onOpenTrip?: (idOrSlug: number | string) => void;
 }): JSX.Element {
   const [reparsing, setReparsing] = useState(false);
-  const [confirmDel, setConfirmDel] = useState(false);
-  const [busyDel, setBusyDel] = useState(false);
   const canReparse = doc.parse_status !== 'running' || isStale(doc.uploaded_at);
 
-  const onDelete = async (): Promise<void> => {
-    if (!confirmDel) {
-      setConfirmDel(true);
-      setTimeout(() => setConfirmDel(false), 3000);
-      return;
-    }
-    setBusyDel(true);
+  const remove = async (): Promise<void> => {
     try {
       await api.deleteDoc(doc.id);
       await onReparsed();
-    } finally {
-      setBusyDel(false);
-      setConfirmDel(false);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Could not delete this PDF.', { tone: 'bad' });
     }
   };
 
@@ -247,49 +265,48 @@ function DocRow({
   };
 
   return (
-    <div className="ss-panel ts-doc">
-      <div className="ts-grow">
-        <div className="ts-h3 ts-ellipsis">{doc.title}</div>
-        <div className="ss-small ss-muted">
+    <li>
+      <span className="grow">
+        {doc.title}
+        <span className="sub">
           {kindLabel(doc.kind)} · {new Date(doc.uploaded_at).toLocaleDateString()}
           {doc.parsed_summary ? ` · ${truncate(doc.parsed_summary, 90)}` : ''}
-        </div>
+        </span>
         {doc.derived_trip_id != null && onOpenTrip && (
-          <button onClick={() => onOpenTrip(doc.derived_trip_id!)} className="ts-textlink">
+          <TripLink
+            to={doc.derived_trip_id}
+            onOpen={() => onOpenTrip(doc.derived_trip_id!)}
+            className="ss-link ss-small ts-textlink"
+          >
             → Open the trip built from this PDF
-          </button>
+          </TripLink>
         )}
         {doc.parse_status === 'error' && doc.parse_error && (
-          <div className="ss-small ts-bad-text">{truncate(doc.parse_error, 180)}</div>
+          <span className="sub ts-bad-text">{truncate(doc.parse_error, 180)}</span>
         )}
-      </div>
+      </span>
       <DocStatusBadge status={doc.parse_status} />
-      {canReparse && (
-        <button
-          onClick={() => void reparse()}
-          disabled={reparsing}
-          title={doc.parse_status === 'complete' ? 'Reparse this PDF' : 'Retry parsing'}
-          className="ss-btn ss-btn-sm"
+      <span className="ss-row ts-rowactions">
+        {canReparse && (
+          <Button
+            size="sm"
+            onClick={() => void reparse()}
+            disabled={reparsing}
+            title={doc.parse_status === 'complete' ? 'Reparse this PDF' : 'Retry parsing'}
+          >
+            {reparsing ? '…' : doc.parse_status === 'complete' ? 'Reparse' : 'Retry'}
+          </Button>
+        )}
+        <Confirm
+          size="sm"
+          question={`Delete ${doc.title}, its parsed items and pending suggestions?`}
+          action="Delete"
+          onConfirm={() => void remove()}
         >
-          {reparsing ? '…' : doc.parse_status === 'complete' ? 'Reparse' : 'Retry'}
-        </button>
-      )}
-      <button
-        onClick={() => void onDelete()}
-        disabled={busyDel}
-        title={
-          confirmDel
-            ? 'Click again to confirm — PDF, parsed items, and any pending suggestions will be removed'
-            : 'Delete this PDF'
-        }
-        aria-label={confirmDel ? 'Confirm delete' : 'Delete this PDF'}
-        className={
-          confirmDel ? 'ss-btn ss-btn-sm ss-btn-delete ts-x' : 'ss-btn ss-btn-sm ss-btn-danger ts-x'
-        }
-      >
-        <Icon name="close" size={14} />
-      </button>
-    </div>
+          Delete
+        </Confirm>
+      </span>
+    </li>
   );
 }
 
@@ -300,23 +317,15 @@ function isStale(uploadedAt: string): boolean {
 }
 
 function DocStatusBadge({ status }: { status: ReferenceDoc['parse_status'] }): JSX.Element {
-  if (status === 'complete') {
-    return (
-      <span className="ss-tag ss-good">
-        <Icon name="check" size={13} />
-        Parsed
-      </span>
-    );
-  }
+  if (status === 'complete') return <Tag tone="good">Parsed</Tag>;
   if (status === 'error') {
     return (
-      <span className="ss-tag ss-bad">
-        <Icon name="close" size={13} />
+      <Tag tone="bad" icon="close">
         Error
-      </span>
+      </Tag>
     );
   }
-  return <span className="ss-tag ss-warn">Parsing…</span>;
+  return <Tag tone="warn">Parsing…</Tag>;
 }
 
 function kindLabel(kind: string): string {
@@ -369,64 +378,47 @@ function NewTripForm({
 
   return (
     <form onSubmit={(e) => void submit(e)} className="ss-panel ss-stack">
-      <h2 className="ts-h2">New trip</h2>
+      <h2 className="ss-panel-title">New trip</h2>
 
-      <div className="ss-field">
-        <label className="ss-label">Name</label>
-        <input
-          type="text"
-          placeholder="e.g. Springfield spring break"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
-          className="ss-input"
-        />
-      </div>
+      <Field
+        label="Name"
+        placeholder="e.g. Springfield spring break"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        required
+      />
 
       <div className="ts-two">
-        <div className="ss-field">
-          <label className="ss-label">Start date</label>
-          <input
-            type="date"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-            required
-            className="ss-input"
-          />
-        </div>
-        <div className="ss-field">
-          <label className="ss-label">End date</label>
-          <input
-            type="date"
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-            required
-            className="ss-input"
-          />
-        </div>
-      </div>
-
-      <div className="ss-field">
-        <label className="ss-label">Destination</label>
-        <input
-          type="text"
-          placeholder="Where are you headed?"
-          value={destination}
-          onChange={(e) => setDestination(e.target.value)}
-          className="ss-input"
+        <Field
+          label="Start date"
+          type="date"
+          value={startDate}
+          onChange={(e) => setStartDate(e.target.value)}
+          required
+        />
+        <Field
+          label="End date"
+          type="date"
+          value={endDate}
+          onChange={(e) => setEndDate(e.target.value)}
+          required
         />
       </div>
 
-      <div className="ss-field">
-        <label className="ss-label">Goals</label>
-        <textarea
-          placeholder="What do you want out of this trip? (helps the AI tailor suggestions)"
-          value={goals}
-          onChange={(e) => setGoals(e.target.value)}
-          rows={3}
-          className="ss-input"
-        />
-      </div>
+      <Field
+        label="Destination"
+        placeholder="Where are you headed?"
+        value={destination}
+        onChange={(e) => setDestination(e.target.value)}
+      />
+
+      <Field
+        label="Goals"
+        multiline
+        placeholder="What do you want out of this trip? (helps the AI tailor suggestions)"
+        value={goals}
+        onChange={(e) => setGoals(e.target.value)}
+      />
 
       {error && (
         <p className="ss-error" role="alert">
@@ -435,12 +427,10 @@ function NewTripForm({
       )}
 
       <div className="ss-row ts-end">
-        <button type="button" onClick={onCancel} className="ss-btn">
-          Cancel
-        </button>
-        <button type="submit" className="ss-btn ss-btn-primary" disabled={busy}>
+        <Button onClick={onCancel}>Cancel</Button>
+        <Button type="submit" variant="primary" disabled={busy}>
           {busy ? '…' : 'Create trip'}
-        </button>
+        </Button>
       </div>
     </form>
   );

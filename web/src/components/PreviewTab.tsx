@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button, Segmented, Toolbar } from 'stylesheet/react';
 import type { Item } from '../api.js';
 import type { Day } from './shared.js';
 import type { EditorState } from './editor-state.js';
@@ -24,19 +25,25 @@ export function PreviewTab({ state }: { state: EditorState }): JSX.Element {
 
   return (
     <div className="ts-flush">
-      <div className="preview-toolbar no-print ss-row ts-toolbar">
-        <span className="ss-label">Layout:</span>
-        <div className="ss-seg" role="group" aria-label="Layout">
-          {(['per-day', 'condensed'] as const).map((m) => (
-            <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>
-              {m === 'per-day' ? 'Per-day pages' : 'Condensed'}
-            </button>
-          ))}
-        </div>
-        <div className="ts-grow" />
-        <button onClick={print} className="ss-btn ss-btn-primary ss-btn-sm">
-          Print
-        </button>
+      <div className="preview-toolbar no-print ts-toolbar">
+        <Toolbar
+          end={
+            <Button variant="primary" size="sm" onClick={print}>
+              Print
+            </Button>
+          }
+        >
+          <span className="ss-label">Layout:</span>
+          <Segmented
+            label="Layout"
+            options={[
+              { value: 'per-day', label: 'Per-day pages' },
+              { value: 'condensed', label: 'Condensed' },
+            ]}
+            value={mode}
+            onChange={(m) => setMode(m === 'condensed' ? 'condensed' : 'per-day')}
+          />
+        </Toolbar>
       </div>
 
       <div data-mode={mode} className="preview-page ts-preview">
@@ -46,7 +53,7 @@ export function PreviewTab({ state }: { state: EditorState }): JSX.Element {
             {trip.start_date} → {trip.end_date}
             {trip.destination && <> · {trip.destination}</>}
           </div>
-          {trip.goals && <div className="ts-note-box ts-italic ts-block">{trip.goals}</div>}
+          {trip.goals && <div className="ss-well ss-small ts-italic ts-block">{trip.goals}</div>}
         </header>
 
         {days.map((day, i) => (

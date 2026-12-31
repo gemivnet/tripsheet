@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Item, Participant } from '../api.js';
 import { Avatar, Svg, TypeDot, TypePill, cssVars, type Day } from './shared.js';
-import { Icon } from 'stylesheet/react';
+import { Banner, Button, Confirm, Icon, IconButton, Tag, notify } from 'stylesheet/react';
+import { AppDialog } from './frame.js';
 import type { EditorState } from './editor-state.js';
 import { dropIndex } from './reorder.js';
-import { useToast } from './Toast.js';
 
 export function Timeline({ state }: { state: EditorState }): JSX.Element {
   const { days, scrollTargetId, addDay, participants, participantFilter, setParticipantFilter } =
@@ -23,24 +23,26 @@ export function Timeline({ state }: { state: EditorState }): JSX.Element {
   return (
     <div ref={containerRef} className="ts-timeline">
       {filteredTo && (
-        <div role="status" className="ss-banner ss-info ts-banner">
-          <Icon name="info" />
-          <p className="ts-grow">
+        <div className="ts-banner">
+          <Banner
+            tone="info"
+            action={
+              <Button size="sm" onClick={() => setParticipantFilter(null)}>
+                Show everyone
+              </Button>
+            }
+          >
             Showing {filteredTo.display_name}&apos;s items and the ones for everyone.
-          </p>
-          <button onClick={() => setParticipantFilter(null)} className="ss-btn ss-btn-sm">
-            Show everyone
-          </button>
+          </Banner>
         </div>
       )}
       {days.map((d, i) => (
         <DaySection key={d.date} day={d} dayIndex={i} state={state} />
       ))}
       <div className="ss-row ts-centered">
-        <button onClick={() => void addDay()} className="ss-btn">
-          <Icon name="plus" />
+        <Button icon="plus" onClick={() => void addDay()}>
           Add Day
-        </button>
+        </Button>
       </div>
       <DuplicateOverlay state={state} />
     </div>
@@ -57,7 +59,6 @@ function DaySection({
   state: EditorState;
 }): JSX.Element {
   const { openAdd, setRightTab, reorderItemsInDay, moveItemToDay, deleteDay } = state;
-  const toast = useToast();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [dragState, setDragState] = useState<{ draggingId: number | null; overId: number | null }>({
     draggingId: null,
@@ -83,7 +84,7 @@ function DaySection({
     // Positions are counted among the items on screen; with some hidden they would land
     // the item in the wrong place on the full day.
     if (state.participantFilter != null) {
-      toast.error('Show everyone to reorder or move items.');
+      notify('Show everyone to reorder or move items.', { tone: 'bad' });
       return;
     }
     // Arrival shadows are display-only; don't include them in reorder math.
@@ -92,7 +93,9 @@ function DaySection({
       const fromIdx = realItems.findIndex((it) => it.id === itemId);
       if (fromIdx !== -1 && fromIdx !== toIndex) {
         if (wouldBreakOrder(realItems, fromIdx, toIndex)) {
-          toast.error("Can't reorder — that would put a timed item out of chronological order.");
+          notify("Can't reorder — that would put a timed item out of chronological order.", {
+            tone: 'bad',
+          });
           return;
         }
         reorderItemsInDay(day.date, fromIdx, toIndex);
@@ -116,8 +119,8 @@ function DaySection({
           <div className="ss-row ts-h3">
             {dateObj.toLocaleDateString('en-US', { weekday: 'long' })}
             {day.dominant_tz && (
-              <span title={day.dominant_tz} className="ss-tag">
-                {shortTz(day.dominant_tz)}
+              <span title={day.dominant_tz}>
+                <Tag>{shortTz(day.dominant_tz)}</Tag>
               </span>
             )}
           </div>
@@ -128,24 +131,23 @@ function DaySection({
             })()}
           </div>
         </div>
-        <button
+        <Button
+          size="sm"
+          icon="plus"
           onClick={() => {
             openAdd(day.date);
             setRightTab('event');
           }}
-          className="ss-btn ss-btn-sm"
         >
-          <Icon name="plus" size={15} />
           Add
-        </button>
-        <button
+        </Button>
+        <IconButton
+          icon="close"
+          label="Delete this day"
+          variant="ghost"
+          size="sm"
           onClick={() => setConfirmDelete(true)}
-          title="Delete this day"
-          aria-label="Delete this day"
-          className="ss-btn ss-btn-sm ts-x"
-        >
-          <Icon name="close" size={14} />
-        </button>
+        />
       </div>
       {confirmDelete && (
         <DeleteDayPrompt
@@ -339,27 +341,29 @@ function DeleteDayPrompt({
   onCancel: () => void;
   onConfirm: (mode: 'shift' | 'leave') => void | Promise<void>;
 }): JSX.Element {
+  const count = day.items.filter((it) => !it._arrivalShadow && !it._checkInOpen).length;
   return (
-    <div className="ss-banner ss-bad ts-banner">
-      <div className="ts-strong">
-        {(() => {
-          const realCount = day.items.filter((it) => !it._arrivalShadow && !it._checkInOpen).length;
-          return `Delete this day?${realCount > 0 ? ` ${realCount} item${realCount === 1 ? '' : 's'} will be removed.` : ''}`;
-        })()}
-      </div>
-      <div className="ss-row ts-full">
-        <button onClick={() => void onConfirm('shift')} className="ss-btn ss-btn-sm ss-btn-delete">
-          Delete & shift later days back
-        </button>
-        <button onClick={() => void onConfirm('leave')} className="ss-btn ss-btn-sm ss-btn-danger">
-          Delete, leave gap
-        </button>
-        <div className="ts-grow" />
-        <button onClick={onCancel} className="ss-btn ss-btn-sm ss-btn-ghost">
-          Cancel
-        </button>
-      </div>
-    </div>
+    <AppDialog
+      title={`Delete ${day.label}?`}
+      onClose={onCancel}
+      actions={
+        <>
+          <Button onClick={onCancel}>Cancel</Button>
+          <Button variant="danger" onClick={() => void onConfirm('leave')}>
+            Delete, leave gap
+          </Button>
+          <Button variant="delete" onClick={() => void onConfirm('shift')}>
+            Delete &amp; shift later days back
+          </Button>
+        </>
+      }
+    >
+      <p>
+        {count > 0
+          ? `${count} item${count === 1 ? '' : 's'} will be removed.`
+          : 'This day has no items.'}
+      </p>
+    </AppDialog>
   );
 }
 
@@ -772,30 +776,33 @@ function WarningBanner({
 
   if (warnings.length === 0 || dismissed) return null;
   return (
-    <div className="ss-banner ss-warn ts-banner ts-nowrap ts-top">
-      <Icon name="bell" />
-      <div className="ts-grow">
+    <div className="ts-banner">
+      <Banner
+        tone="warn"
+        action={
+          <IconButton
+            icon="close"
+            label="Dismiss"
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              try {
+                localStorage.setItem(storageKey, fingerprint);
+              } catch {
+                /* ok */
+              }
+              setDismissed(true);
+            }}
+          />
+        }
+      >
         {warnings.map((w, i) => (
-          <div key={i} className="ss-small">
+          <span key={i} className="ss-small ts-line">
             {i === 0 ? '' : '· '}
             {w}
-          </div>
+          </span>
         ))}
-      </div>
-      <button
-        onClick={() => {
-          try {
-            localStorage.setItem(storageKey, fingerprint);
-          } catch {
-            /* ok */
-          }
-          setDismissed(true);
-        }}
-        className="ss-btn ss-btn-sm ss-btn-ghost ts-x"
-        aria-label="Dismiss"
-      >
-        <Icon name="close" size={14} />
-      </button>
+      </Banner>
     </div>
   );
 }
@@ -893,7 +900,11 @@ function ItemCard({
       }}
       style={{ minHeight: 44 + heightBoost }}
     >
-      {isDimTarget && <div className="ss-tag ss-info ts-badge">Move me</div>}
+      {isDimTarget && (
+        <div className="ts-badge">
+          <Tag tone="info">Move me</Tag>
+        </div>
+      )}
 
       <div className="ss-row ts-nowrap ts-top">
         <div>
@@ -980,46 +991,37 @@ function ItemCard({
       )}
 
       {isSelected && (
-        <div className="ts-actions">
+        <div className="ts-actions" onClick={(e) => e.stopPropagation()}>
           <TypePill kind={item.kind} />
           <div className="ts-grow" />
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              void updateItem(item.id, { confirmation: confirmed ? null : 'confirmed' });
-            }}
+          <Button
+            size="sm"
+            variant="ghost"
+            icon="check"
+            className={confirmed ? 'ts-good' : undefined}
             title={confirmed ? 'Mark unconfirmed' : 'Mark confirmed'}
-            className={
-              confirmed ? 'ss-btn ss-btn-sm ss-btn-ghost ts-good' : 'ss-btn ss-btn-sm ss-btn-ghost'
+            onClick={() =>
+              void updateItem(item.id, { confirmation: confirmed ? null : 'confirmed' })
             }
           >
-            <Svg d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" size={14} />
             {confirmed ? 'Confirmed' : 'Unconfirmed'}
-          </button>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              void duplicateItem(item.id);
-            }}
-            title="Duplicate"
-            aria-label="Duplicate"
-            className="ss-btn ss-btn-sm ss-btn-ghost ts-x"
+          </Button>
+          <IconButton
+            icon="copy"
+            label="Duplicate"
+            variant="ghost"
+            size="sm"
+            onClick={() => void duplicateItem(item.id)}
+          />
+          <Confirm
+            size="sm"
+            question={`Delete ${smartDisplay(item).primary}?`}
+            action="Delete"
+            onConfirm={() => void deleteItem(item.id)}
           >
-            <Svg
-              d="M11 9h9a2 2 0 012 2v9a2 2 0 01-2 2h-9a2 2 0 01-2-2v-9a2 2 0 012-2zM5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"
-              size={14}
-            />
-          </button>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              if (window.confirm('Delete this item?')) void deleteItem(item.id);
-            }}
-            aria-label="Delete this item"
-            className="ss-btn ss-btn-sm ss-btn-danger ts-x"
-          >
-            <Svg d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" size={14} />
-          </button>
+            <Icon name="trash" size={14} />
+            <span className="ss-sr">Delete this item</span>
+          </Confirm>
         </div>
       )}
 
@@ -1093,6 +1095,30 @@ function ItemContextMenu({
   onDelete: () => void;
 }): JSX.Element {
   const [confirmingDel, setConfirmingDel] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  // The design system's Menu hangs under its own button; this one opens where the pointer is.
+  useEffect(() => {
+    const before = document.activeElement;
+    menuRef.current?.querySelector('button')?.focus();
+    return () => {
+      if (before instanceof HTMLElement) before.focus();
+    };
+  }, []);
+
+  const onKeyDown = (e: React.KeyboardEvent): void => {
+    if (e.key === 'Escape' || e.key === 'Tab') {
+      e.preventDefault();
+      onClose();
+      return;
+    }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const all = [...(menuRef.current?.querySelectorAll('button') ?? [])];
+    const at = all.indexOf(document.activeElement as HTMLButtonElement);
+    all[(at + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length]?.focus();
+  };
+
   return (
     <div
       onClick={(e) => e.stopPropagation()}
@@ -1105,13 +1131,23 @@ function ItemContextMenu({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="ts-popover" style={{ top: y, left: Math.min(x, window.innerWidth - 200) }}>
-        <button onClick={onCopy} className="ss-btn ss-btn-ghost">
+      <div
+        ref={menuRef}
+        role="menu"
+        aria-label="Item"
+        className="ss-pop-box ss-menu ts-context"
+        style={{ top: y, left: Math.min(x, window.innerWidth - 220) }}
+        onKeyDown={onKeyDown}
+      >
+        <button type="button" role="menuitem" onClick={onCopy} className="ss-menu-item">
           Copy as text
         </button>
         <button
+          type="button"
+          role="menuitem"
+          data-tone="bad"
           onClick={confirmingDel ? onDelete : () => setConfirmingDel(true)}
-          className={confirmingDel ? 'ss-btn ss-btn-delete' : 'ss-btn ss-btn-ghost'}
+          className="ss-menu-item"
         >
           {confirmingDel ? 'Click again to delete' : 'Delete'}
         </button>
@@ -1151,15 +1187,15 @@ function DuplicateOverlay({ state }: { state: EditorState }): JSX.Element | null
   return (
     <>
       <div className="ts-scrim" />
-      <div className="ts-movebar">
+      <div className="ss-panel ts-movebar">
         <Svg d="M5 12h14M12 5l7 7-7 7" />
         <span className="ss-muted">Drag to reposition, then</span>
-        <button onClick={confirmDuplicate} className="ss-btn ss-btn-sm ss-btn-primary">
+        <Button size="sm" variant="primary" onClick={confirmDuplicate}>
           Confirm
-        </button>
-        <button onClick={() => void cancelDuplicate()} className="ss-btn ss-btn-sm">
+        </Button>
+        <Button size="sm" onClick={() => void cancelDuplicate()}>
           Cancel
-        </button>
+        </Button>
       </div>
     </>
   );

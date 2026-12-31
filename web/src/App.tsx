@@ -3,9 +3,9 @@ import { api, type User } from './api.js';
 import { LoginPage } from './pages/Login.js';
 import { TripsPage } from './pages/Trips.js';
 import { TripEditorPage } from './pages/TripEditor.js';
-import { Avatar } from './components/shared.js';
+import { TopBar } from './components/frame.js';
+import { Notes } from 'stylesheet/react';
 import { DevToolbar } from './components/DevToolbar.js';
-import { ToastProvider } from './components/Toast.js';
 
 type View = { kind: 'trips' } | { kind: 'trip'; id: number | string };
 
@@ -56,68 +56,44 @@ export function App(): JSX.Element {
   }, []);
 
   if (loading) return <div />;
-  if (!user) {
-    return (
-      <ToastProvider>
-        <LoginPage onSignedIn={setUser} />
-      </ToastProvider>
-    );
-  }
 
-  if (view.kind === 'trip') {
-    return (
-      <ToastProvider>
-        <TripEditorPage
-          tripIdOrSlug={view.id}
-          user={user}
-          onBack={() => setView({ kind: 'trips' })}
-          onLogout={() =>
-            void api.logout().then(() => {
-              setUser(null);
-              setView({ kind: 'trips' });
-            })
-          }
-        />
-        <DevToolbar />
-      </ToastProvider>
-    );
-  }
+  const logout = (): void =>
+    void api.logout().then(() => {
+      setUser(null);
+      setView({ kind: 'trips' });
+    });
 
   return (
-    <ToastProvider>
-      <div className="ts-app">
-        <header className="ts-header">
-          <div className="ts-brand">
-            <span className="ts-mark" aria-hidden="true">
-              t
-            </span>
-            Tripsheet
+    <>
+      {!user ? (
+        <LoginPage onSignedIn={setUser} />
+      ) : view.kind === 'trip' ? (
+        <>
+          <TripEditorPage
+            tripIdOrSlug={view.id}
+            user={user}
+            onBack={() => setView({ kind: 'trips' })}
+            onLogout={logout}
+          />
+          <DevToolbar />
+        </>
+      ) : (
+        <div className="ts-app">
+          <div className="ts-main">
+            <div className="ss-page ts-page">
+              <TopBar
+                user={user}
+                atHome
+                onHome={() => setView({ kind: 'trips' })}
+                onLogout={logout}
+              />
+              <TripsPage onOpen={(id) => setView({ kind: 'trip', id })} />
+            </div>
           </div>
-
-          <div className="ts-grow" />
-
-          <div className="ss-row">
-            <Avatar name={user.display_name} userId={user.id} size={30} />
-            <span className="ss-small">{user.display_name}</span>
-            <button
-              onClick={() =>
-                void api.logout().then(() => {
-                  setUser(null);
-                })
-              }
-              title="Log out"
-              className="ss-btn ss-btn-sm ss-btn-ghost"
-            >
-              Log out
-            </button>
-          </div>
-        </header>
-
-        <div className="ts-main">
-          <TripsPage onOpen={(id) => setView({ kind: 'trip', id })} />
+          <DevToolbar />
         </div>
-        <DevToolbar />
-      </div>
-    </ToastProvider>
+      )}
+      <Notes />
+    </>
   );
 }

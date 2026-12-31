@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Confirm, Segmented } from 'stylesheet/react';
 import { api, type AiEvent, type AiJob, type DevState, type ExchangeFull } from '../api.js';
 
 const MODELS = [
@@ -21,7 +22,6 @@ export function DevToolbar(): JSX.Element | null {
   const [view, setView] = useState<'queue' | 'log' | 'exchanges'>('queue');
   const [pickedExchangeId, setPickedExchangeId] = useState<number | string | null>(null);
   const [pickedExchange, setPickedExchange] = useState<ExchangeFull | null>(null);
-  const [confirmNuke, setConfirmNuke] = useState(false);
 
   const sinceRef = useRef(0);
   const eventsRef = useRef<AiEvent[]>([]);
@@ -152,42 +152,25 @@ export function DevToolbar(): JSX.Element | null {
               reset meter
             </button>
             <div className="ts-grow" />
-            <div className="ss-row">
-              {(['queue', 'log', 'exchanges'] as const).map((v) => (
-                <button
-                  key={v}
-                  onClick={() => setView(v)}
-                  className="ss-btn ss-btn-sm"
-                  aria-pressed={view === v}
-                >
-                  {v}
-                </button>
-              ))}
-            </div>
-            {confirmNuke ? (
-              <>
-                <span className="ts-bad-text">nuke db?</span>
-                <button
-                  onClick={() =>
-                    void api.devNuke().then(() => {
-                      setConfirmNuke(false);
-                      void refresh();
-                      window.location.reload();
-                    })
-                  }
-                  className="ss-btn ss-btn-sm ss-btn-delete"
-                >
-                  yes, wipe
-                </button>
-                <button onClick={() => setConfirmNuke(false)} className="ss-btn ss-btn-sm">
-                  cancel
-                </button>
-              </>
-            ) : (
-              <button onClick={() => setConfirmNuke(true)} className="ss-btn ss-btn-sm">
-                nuke
-              </button>
-            )}
+            <Segmented
+              label="Developer view"
+              options={['queue', 'log', 'exchanges']}
+              value={view}
+              onChange={(v) => setView(v as 'queue' | 'log' | 'exchanges')}
+            />
+            <Confirm
+              size="sm"
+              question="nuke db?"
+              action="yes, wipe"
+              onConfirm={() =>
+                void api.devNuke().then(() => {
+                  void refresh();
+                  window.location.reload();
+                })
+              }
+            >
+              nuke
+            </Confirm>
           </div>
 
           <div className="ts-devfeed">

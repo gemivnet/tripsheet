@@ -11,7 +11,6 @@ import type { EditorState, RightTab } from './editor-state.js';
 import {
   Avatar,
   KIND_META,
-  Modal,
   Svg,
   cssVars,
   TYPE_PICKS,
@@ -20,26 +19,25 @@ import {
   TypePill,
 } from './shared.js';
 import { KindAttributes } from './KindAttributes.js';
-import { useToast } from './Toast.js';
 import { PreviewTab } from './PreviewTab.js';
-import { Icon } from 'stylesheet/react';
+import {
+  Button,
+  Chip,
+  Confirm,
+  EmptyState,
+  Field,
+  FileDrop,
+  Icon,
+  IconButton,
+  Skeleton,
+  Tabs,
+  Tag,
+  Toolbar,
+  notify,
+} from 'stylesheet/react';
+import { AppDialog } from './frame.js';
 
-const TABS: { id: RightTab; icon: string }[] = [
-  {
-    id: 'event',
-    icon: 'M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z',
-  },
-  { id: 'comments', icon: 'M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z' },
-  { id: 'ai', icon: 'M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5' },
-  {
-    id: 'preview',
-    icon: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z M12 9a3 3 0 100 6 3 3 0 000-6z',
-  },
-  {
-    id: 'pdf',
-    icon: 'M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6zM14 2v6h6M16 13H8M16 17H8',
-  },
-];
+const TABS: RightTab[] = ['event', 'comments', 'ai', 'preview', 'pdf'];
 
 export function RightPane({ state }: { state: EditorState }): JSX.Element {
   const { rightTab, setRightTab, selectedItemId, addForDate } = state;
@@ -57,18 +55,16 @@ export function RightPane({ state }: { state: EditorState }): JSX.Element {
 
   return (
     <div className="ts-column">
-      <div className="ss-tabs ts-tabs">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            aria-current={rightTab === t.id ? 'page' : undefined}
-            onClick={() => setRightTab(t.id)}
-          >
-            <Svg d={t.icon} size={15} />
-            {labelFor(t.id)}
-          </button>
-        ))}
+      <div className="ts-tabs">
+        <Tabs
+          label="Editor panels"
+          tabs={TABS.map((id) => ({
+            label: labelFor(id),
+            href: `#${id}`,
+            current: rightTab === id,
+          }))}
+          onSelect={(t) => setRightTab(t.href.slice(1) as RightTab)}
+        />
       </div>
       <div className="ts-body">
         {rightTab === 'event' && <EventTab state={state} />}
@@ -267,29 +263,22 @@ function EventTab({ state }: { state: EditorState }): JSX.Element {
 
   if (!isAdding && !isEditing) {
     return (
-      <div className="ts-center">
-        <Svg
-          d="M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2zM16 2v4M8 2v4M3 10h18"
-          size={28}
-        />
-        <div>
-          <div className="ts-h3">No item selected</div>
-          <div className="ss-muted ss-small">
-            Click a timeline item to edit it, or use "+ Add" on any day.
-          </div>
-        </div>
-        {days.length > 0 && (
-          <button
-            onClick={() => {
-              state.openAdd(days[0].date);
-            }}
-            className="ss-btn"
-          >
-            <Icon name="plus" />
-            New Item
-          </button>
-        )}
-      </div>
+      <EmptyState
+        action={
+          days.length > 0 ? (
+            <Button
+              icon="plus"
+              onClick={() => {
+                state.openAdd(days[0].date);
+              }}
+            >
+              New Item
+            </Button>
+          ) : undefined
+        }
+      >
+        No item selected. Click a timeline item to edit it, or use "+ Add" on any day.
+      </EmptyState>
     );
   }
 
@@ -305,26 +294,18 @@ function EventTab({ state }: { state: EditorState }): JSX.Element {
           )}
         </div>
         {isEditing && (
-          <button
-            onClick={() => selectItem(null)}
-            aria-label="Close"
-            className="ss-btn ss-btn-ghost ts-x"
-          >
-            <Icon name="close" size={15} />
-          </button>
+          <IconButton icon="close" label="Close" variant="ghost" onClick={() => selectItem(null)} />
         )}
       </div>
 
       {isAdding && (
-        <div className="ss-field ts-block">
-          <label className="ss-label">Day</label>
-          <select value={addDate} onChange={(e) => setAddDate(e.target.value)} className="ss-input">
-            {days.map((d) => (
-              <option key={d.date} value={d.date}>
-                {d.label}
-              </option>
-            ))}
-          </select>
+        <div className="ts-block">
+          <Field
+            label="Day"
+            options={days.map((d) => ({ value: d.date, label: d.label }))}
+            value={addDate}
+            onChange={(e) => setAddDate(e.target.value)}
+          />
         </div>
       )}
 
@@ -337,58 +318,49 @@ function EventTab({ state }: { state: EditorState }): JSX.Element {
       */}
       {(isAdding || !kindOwnsTime(form.kind)) && (
         <div className="ts-two ts-block">
-          <div className="ss-field">
-            <label className="ss-label">Start time</label>
-            <input
-              type="time"
-              value={form.start_time}
-              onChange={(e) => set('start_time', e.target.value)}
-              className="ss-input"
-            />
-          </div>
-          <div className="ss-field">
-            <label className="ss-label">End time</label>
-            <input
-              type="time"
-              value={form.end_time}
-              onChange={(e) => set('end_time', e.target.value)}
-              placeholder={form.kind === 'activity' ? 'auto from duration' : ''}
-              className="ss-input"
-            />
-          </div>
+          <Field
+            label="Start time"
+            type="time"
+            value={form.start_time}
+            onChange={(e) => set('start_time', e.target.value)}
+          />
+          <Field
+            label="End time"
+            type="time"
+            value={form.end_time}
+            onChange={(e) => set('end_time', e.target.value)}
+            placeholder={form.kind === 'activity' ? 'auto from duration' : ''}
+          />
         </div>
       )}
 
-      <div className="ss-field ts-block">
-        <label className="ss-label">Confirmation #</label>
-        <input
+      <div className="ts-block">
+        <Field
+          label="Confirmation #"
           value={form.confirmation}
           onChange={(e) => set('confirmation', e.target.value)}
           placeholder="Booking code, if you have one — leave blank for unconfirmed"
-          className="ss-input"
         />
       </div>
 
       {!kindDerivesTitle(form.kind) && (
-        <div className="ss-field ts-block">
-          <label className="ss-label">Title</label>
-          <input
+        <div className="ts-block">
+          <Field
+            label="Title"
             value={form.title}
             onChange={(e) => set('title', e.target.value)}
             placeholder="Item name…"
-            className="ss-input ts-strong"
           />
         </div>
       )}
 
       {!kindDerivesLocation(form.kind) && (
-        <div className="ss-field ts-block">
-          <label className="ss-label">Location</label>
-          <input
+        <div className="ts-block">
+          <Field
+            label="Location"
             value={form.location}
             onChange={(e) => set('location', e.target.value)}
             placeholder="Where?"
-            className="ss-input"
           />
         </div>
       )}
@@ -425,10 +397,9 @@ function EventTab({ state }: { state: EditorState }): JSX.Element {
         ) : (
           <div className="ss-field ts-block">
             <label className="ss-label">Who's attending?</label>
-            <div className="ts-note-box">
-              No participants yet. Add them from the ribbon at the top of the trip (the dashed{' '}
-              <strong>+</strong> next to the trip header), then come back here to mark who's
-              attending this item.
+            <div className="ss-well ss-small">
+              No participants yet. Add them with the <strong>+</strong> button next to the trip
+              name, then come back here to mark who's attending this item.
             </div>
           </div>
         ))}
@@ -444,12 +415,10 @@ function EventTab({ state }: { state: EditorState }): JSX.Element {
             return TYPE_PICKS.map((p) => {
               const isActive = p.id === active.id;
               return (
-                <button
+                <Chip
                   key={p.id}
-                  type="button"
-                  className="ss-chip"
-                  aria-pressed={isActive}
-                  onClick={() => {
+                  on={isActive}
+                  onChange={() => {
                     if (p.kind !== form.kind) set('kind', p.kind);
                     // Always set transit_mode when picking a transit
                     // chip; clear it when leaving transit so the attr
@@ -468,21 +437,20 @@ function EventTab({ state }: { state: EditorState }): JSX.Element {
                 >
                   <TypeDot kind={p.kind} />
                   {p.label}
-                </button>
+                </Chip>
               );
             });
           })()}
         </div>
       </div>
 
-      <div className="ss-field ts-block">
-        <label className="ss-label">Notes</label>
-        <textarea
+      <div className="ts-block">
+        <Field
+          label="Notes"
+          multiline
           value={form.notes}
           onChange={(e) => set('notes', e.target.value)}
           placeholder="Any details, confirmation numbers, tips…"
-          rows={3}
-          className="ss-input"
         />
       </div>
 
@@ -490,13 +458,14 @@ function EventTab({ state }: { state: EditorState }): JSX.Element {
         (() => {
           const canSave = !!form.title.trim() || kindDerivesTitle(form.kind);
           return (
-            <button
+            <Button
+              variant="primary"
+              className="ts-full"
               onClick={() => void saveNew()}
               disabled={!canSave}
-              className="ss-btn ss-btn-primary ts-full"
             >
               Add to Timeline
-            </button>
+            </Button>
           );
         })()}
     </div>
@@ -546,6 +515,7 @@ function TimezoneRow({
             void updateItem(item.id, { tz: tz || null });
           }}
           placeholder="e.g. Australia/Sydney"
+          aria-label={isTransit ? 'Origin time zone' : 'Time zone'}
           className="ss-input"
         />
         {isTransit && (
@@ -556,18 +526,17 @@ function TimezoneRow({
               void updateItem(item.id, { end_tz: endTz || null });
             }}
             placeholder="e.g. Asia/Tokyo"
+            aria-label="Destination time zone"
             className="ss-input"
           />
         )}
-        <button
+        <IconButton
+          icon="star"
+          label="Derive from location"
+          title={item.location ? 'Derive from location' : 'Add a location first'}
           onClick={() => void derive()}
           disabled={busy || !item.location}
-          title={item.location ? 'Derive from location' : 'Add a location first'}
-          aria-label="Derive from location"
-          className="ss-btn ts-x"
-        >
-          {busy ? '…' : <Icon name="star" size={15} />}
-        </button>
+        />
       </div>
     </div>
   );
@@ -594,25 +563,15 @@ function ParticipantPicker({
     <div className="ss-field ts-block">
       <label className="ss-label">Who's attending?</label>
       <div className="ss-row">
-        <button type="button" className="ss-chip" aria-pressed={isAll} onClick={() => onChange([])}>
+        <Chip on={isAll} onChange={() => onChange([])}>
           Everyone
-        </button>
-        {participants.map((p) => {
-          const on = attended.includes(p.id);
-          const hue = p.color_hue ?? 200;
-          return (
-            <button
-              key={p.id}
-              type="button"
-              className="ss-chip"
-              aria-pressed={on}
-              onClick={() => toggle(p.id)}
-            >
-              <span className="ts-hue" style={cssVars({ '--hue': hue })} />
-              {p.display_name}
-            </button>
-          );
-        })}
+        </Chip>
+        {participants.map((p) => (
+          <Chip key={p.id} on={attended.includes(p.id)} onChange={() => toggle(p.id)}>
+            <span className="ts-hue" style={cssVars({ '--hue': p.color_hue ?? 200 })} />
+            {p.display_name}
+          </Chip>
+        ))}
       </div>
     </div>
   );
@@ -654,7 +613,7 @@ function CommentsTab({ state }: { state: EditorState }): JSX.Element {
   const visible = items.filter((it) => (commentCounts[it.id] ?? 0) > 0 || it.id === selectedItemId);
 
   if (visible.length === 0) {
-    return <div className="ts-center">No comments yet — select an item to start a thread.</div>;
+    return <EmptyState>No comments yet — select an item to start a thread.</EmptyState>;
   }
 
   return (
@@ -687,7 +646,7 @@ function CommentsTab({ state }: { state: EditorState }): JSX.Element {
                     <span className="ss-small ts-strong">{c.author_name}</span>
                     <span className="ss-muted ss-small">{relativeTime(c.created_at)}</span>
                   </div>
-                  <div className="ts-bubble ss-small">{c.body}</div>
+                  <div className="ss-well ss-small">{c.body}</div>
                 </div>
               </div>
             ))}
@@ -700,11 +659,10 @@ function CommentsTab({ state }: { state: EditorState }): JSX.Element {
                   if (e.key === 'Enter') void postReply(item.id);
                 }}
                 placeholder="Reply…"
+                aria-label="Reply"
                 className="ss-input"
               />
-              <button onClick={() => void postReply(item.id)} className="ss-btn">
-                Post
-              </button>
+              <Button onClick={() => void postReply(item.id)}>Post</Button>
             </div>
           </div>
         );
@@ -764,29 +722,27 @@ function AiTab({ state }: { state: EditorState }): JSX.Element {
     <div className="ts-column">
       <div className="ts-scroll ts-grow">
         {aiMessages.length === 0 && aiSuggestions.length === 0 && (
-          <div className="ss-empty">
-            <div className="ts-ai">
-              <Svg d={LAYERS} size={20} />
-            </div>
-            <div className="ts-h2">Tripsheet AI</div>
-            <div className="ss-muted ss-small">
-              Accepted suggestions fly straight into your timeline.
-            </div>
-            <div className="ss-stack ts-full">
-              {starters.map((s) => (
-                <button
-                  key={s}
-                  onClick={() => {
-                    if (!aiLoading) void sendAiMessage(s);
-                  }}
-                  disabled={aiLoading}
-                  className="ss-btn ts-left"
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-          </div>
+          <EmptyState
+            action={
+              <div className="ss-stack ts-full">
+                {starters.map((s) => (
+                  <Button
+                    key={s}
+                    className="ts-left"
+                    disabled={aiLoading}
+                    onClick={() => {
+                      if (!aiLoading) void sendAiMessage(s);
+                    }}
+                  >
+                    {s}
+                  </Button>
+                ))}
+              </div>
+            }
+          >
+            <span className="ts-h2 ts-line">Tripsheet AI</span>
+            Accepted suggestions fly straight into your timeline.
+          </EmptyState>
         )}
 
         {aiMessages.map((m, i) => (
@@ -796,7 +752,7 @@ function AiTab({ state }: { state: EditorState }): JSX.Element {
                 <Svg d={LAYERS} size={14} />
               </div>
             )}
-            <div className="ts-bubble ss-small">{m.content}</div>
+            <div className="ss-well ss-small ts-bubble">{m.content}</div>
           </div>
         ))}
 
@@ -805,10 +761,9 @@ function AiTab({ state }: { state: EditorState }): JSX.Element {
             <div className="ts-ai">
               <Svg d={LAYERS} size={14} />
             </div>
-            <div className="ts-bubble ts-thinking">
-              <span />
-              <span />
-              <span />
+            <div className="ss-well">
+              <span className="ss-sr">Thinking…</span>
+              <Skeleton width={72} />
             </div>
           </div>
         )}
@@ -844,6 +799,7 @@ function AiTab({ state }: { state: EditorState }): JSX.Element {
               if (e.key === 'Enter') send();
             }}
             placeholder="Ask about your trip…"
+            aria-label="Ask about your trip"
             className="ss-input"
           />
           <button
@@ -933,7 +889,7 @@ function SuggestionCard({
   return (
     <div className={`ss-panel ts-suggestion${flying === 'idle' ? '' : ` ts-${flying}`}`}>
       <div className="ss-row ts-block">
-        <span className="ss-tag">{KIND_LABEL[suggestion.kind]}</span>
+        <Tag>{KIND_LABEL[suggestion.kind]}</Tag>
         {suggestion.kind === 'add_item' &&
           typeof payload.kind === 'string' &&
           payload.kind in KIND_META && <TypePill kind={payload.kind as ItemKind} />}
@@ -942,21 +898,23 @@ function SuggestionCard({
 
       <SuggestionBody kind={suggestion.kind} payload={payload} target={target} days={days} />
 
-      <div className="ts-note-box ss-stack">{suggestion.rationale}</div>
+      <div className="ss-well ss-small">{suggestion.rationale}</div>
 
       <div className="ss-row ts-nowrap">
-        <button onClick={reject} className="ss-btn ss-btn-sm ss-btn-ghost ts-grow">
+        <Button size="sm" variant="ghost" className="ts-grow" onClick={reject}>
           Skip
-        </button>
+        </Button>
         {modifiable && (
-          <button onClick={() => onModify(suggestion)} className="ss-btn ss-btn-sm ts-grow">
+          <Button size="sm" className="ts-grow" onClick={() => onModify(suggestion)}>
             Edit
-          </button>
+          </Button>
         )}
-        <button
+        <Button
+          size="sm"
+          variant="primary"
+          className="ts-grow"
           onClick={accept}
           disabled={!acceptable}
-          className="ss-btn ss-btn-sm ss-btn-primary ts-grow"
         >
           {suggestion.kind === 'remove_item'
             ? 'Remove'
@@ -967,7 +925,7 @@ function SuggestionCard({
                 : suggestion.kind === 'note'
                   ? 'Got it'
                   : 'Add'}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -1099,56 +1057,53 @@ function ModifyModal({
 }): JSX.Element {
   const { days } = state;
   const [payload, setPayload] = useState<Record<string, unknown>>(() => parsePayload(suggestion));
+  const [error, setError] = useState<string | null>(null);
   const set = (k: string, v: string): void => setPayload((p) => ({ ...p, [k]: v }));
   const dayDate = (typeof payload.day_date === 'string' && payload.day_date) || days[0]?.date || '';
   return (
-    <Modal
+    <AppDialog
       title="Edit before adding"
       onClose={onClose}
       actions={
         <>
-          <button type="button" onClick={onClose} className="ss-btn">
-            Cancel
-          </button>
-          <button
-            type="button"
-            // On failure the modal stays open with the edits (a refused accept shows a toast).
-            onClick={() => void onSave({ ...payload, day_date: dayDate }).catch(() => undefined)}
-            className="ss-btn ss-btn-primary"
+          <Button onClick={onClose}>Cancel</Button>
+          <Button
+            variant="primary"
+            // On failure the dialog stays open with the edits and says so itself: a note
+            // at the bottom of the page would be behind it.
+            onClick={() => {
+              setError(null);
+              void onSave({ ...payload, day_date: dayDate }).catch(() =>
+                setError("Couldn't apply this suggestion. Modify it or dismiss it."),
+              );
+            }}
           >
             Add
-          </button>
+          </Button>
         </>
       }
     >
       {(['title', 'location', 'start_time', 'notes'] as const).map((k) => (
-        <div key={k} className="ss-field">
-          <label className="ss-label">
-            {k === 'start_time' ? 'Time' : k[0].toUpperCase() + k.slice(1)}
-          </label>
-          <input
-            value={(payload[k] as string) ?? ''}
-            onChange={(e) => set(k, e.target.value)}
-            type={k === 'start_time' ? 'time' : 'text'}
-            className="ss-input"
-          />
-        </div>
+        <Field
+          key={k}
+          label={k === 'start_time' ? 'Time' : k[0].toUpperCase() + k.slice(1)}
+          value={(payload[k] as string) ?? ''}
+          onChange={(e) => set(k, e.target.value)}
+          type={k === 'start_time' ? 'time' : 'text'}
+        />
       ))}
-      <div className="ss-field">
-        <label className="ss-label">Add to Day</label>
-        <select
-          value={dayDate}
-          onChange={(e) => set('day_date', e.target.value)}
-          className="ss-input"
-        >
-          {days.map((d) => (
-            <option key={d.date} value={d.date}>
-              {d.label}
-            </option>
-          ))}
-        </select>
-      </div>
-    </Modal>
+      <Field
+        label="Add to Day"
+        options={days.map((d) => ({ value: d.date, label: d.label }))}
+        value={dayDate}
+        onChange={(e) => set('day_date', e.target.value)}
+      />
+      {error && (
+        <p className="ss-error" role="alert">
+          {error}
+        </p>
+      )}
+    </AppDialog>
   );
 }
 
@@ -1186,35 +1141,35 @@ function PdfTab({ state }: { state: EditorState }): JSX.Element {
   return (
     <div className="ts-column">
       <div className="ts-docbar">
-        <div className="ts-chips">
+        <Toolbar
+          end={
+            <>
+              {selected?.parse_status === 'complete' && (
+                <ReimportButton key={selected.id} state={state} doc={selected} />
+              )}
+              {selected && (
+                <DocDeleteButton
+                  key={selected.id}
+                  doc={selected}
+                  onDeleted={() => {
+                    setSelected(null);
+                    void refreshDocs();
+                  }}
+                />
+              )}
+              <Button size="sm" icon="plus" onClick={() => setUploadOpen(true)}>
+                Upload
+              </Button>
+            </>
+          }
+        >
           {docs.map((d) => (
-            <button
-              key={d.id}
-              type="button"
-              className="ss-chip"
-              aria-pressed={selected?.id === d.id}
-              onClick={() => setSelected(d)}
-              title={d.parse_status === 'error' && d.parse_error ? d.parse_error : d.title}
-            >
+            <Chip key={d.id} on={selected?.id === d.id} onChange={() => setSelected(d)}>
               {d.title}
               <ParseBadge status={d.parse_status} />
-            </button>
+            </Chip>
           ))}
-        </div>
-        {selected?.parse_status === 'complete' && <ReimportButton state={state} doc={selected} />}
-        {selected && (
-          <DocDeleteButton
-            doc={selected}
-            onDeleted={() => {
-              setSelected(null);
-              void refreshDocs();
-            }}
-          />
-        )}
-        <button onClick={() => setUploadOpen(true)} className="ss-btn ss-btn-sm">
-          <Icon name="plus" size={15} />
-          Upload
-        </button>
+        </Toolbar>
       </div>
       {selected ? (
         selected.parse_status === 'complete' ||
@@ -1232,9 +1187,9 @@ function PdfTab({ state }: { state: EditorState }): JSX.Element {
           </div>
         )
       ) : (
-        <div className="ts-center">
+        <EmptyState>
           Upload a past itinerary or travel journal to reference it while planning.
-        </div>
+        </EmptyState>
       )}
       {uploadOpen && (
         <UploadDrawer
@@ -1252,42 +1207,38 @@ function PdfTab({ state }: { state: EditorState }): JSX.Element {
 }
 
 function ReimportButton({ state, doc }: { state: EditorState; doc: ReferenceDoc }): JSX.Element {
-  const toast = useToast();
-  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const itemCount = state.items.length;
+
+  const reimport = async (): Promise<void> => {
+    setBusy(true);
+    try {
+      const r = await api.reimportTrip(state.trip.id, doc.id);
+      await state.reloadTrip();
+      notify(`Reimport complete — ${r.deleted} deleted, ${r.created} created.`, { tone: 'good' });
+    } catch (e) {
+      notify(`Reimport failed — ${e instanceof Error ? e.message : String(e)}`, { tone: 'bad' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (busy) {
+    return (
+      <Button size="sm" disabled>
+        Working…
+      </Button>
+    );
+  }
   return (
-    <button
-      title={
-        confirming
-          ? `Click again — this deletes all ${itemCount} item${itemCount === 1 ? '' : 's'} and rebuilds from "${doc.title}"`
-          : `Reimport from "${doc.title}" (rebuilds the trip from scratch)`
-      }
-      className={confirming ? 'ss-btn ss-btn-sm ss-btn-delete' : 'ss-btn ss-btn-sm'}
-      disabled={busy}
-      onClick={() => {
-        void (async () => {
-          if (!confirming) {
-            setConfirming(true);
-            setTimeout(() => setConfirming(false), 4000);
-            return;
-          }
-          setBusy(true);
-          try {
-            const r = await api.reimportTrip(state.trip.id, doc.id);
-            await state.reloadTrip();
-            toast.success(`Reimport complete — ${r.deleted} deleted, ${r.created} created.`);
-          } catch (e) {
-            toast.error(`Reimport failed — ${e instanceof Error ? e.message : String(e)}`);
-          } finally {
-            setBusy(false);
-            setConfirming(false);
-          }
-        })();
-      }}
+    <Confirm
+      size="sm"
+      question={`Delete all ${itemCount} item${itemCount === 1 ? '' : 's'} and rebuild from "${doc.title}"?`}
+      action="Confirm reimport"
+      onConfirm={() => void reimport()}
     >
-      {busy ? 'Working…' : confirming ? 'Confirm reimport' : 'Reimport'}
-    </button>
+      Reimport
+    </Confirm>
   );
 }
 
@@ -1298,47 +1249,37 @@ function DocDeleteButton({
   doc: ReferenceDoc;
   onDeleted: () => void;
 }): JSX.Element {
-  const [confirming, setConfirming] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const remove = async (): Promise<void> => {
+    try {
+      await api.deleteDoc(doc.id);
+      onDeleted();
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'Could not delete this PDF.', { tone: 'bad' });
+    }
+  };
   return (
-    <button
-      title={
-        confirming
-          ? 'Click again to confirm — PDF, parsed items, and any pending suggestions will be removed'
-          : `Delete "${doc.title}"`
-      }
-      aria-label={confirming ? 'Confirm delete' : 'Delete PDF'}
-      className={
-        confirming ? 'ss-btn ss-btn-sm ss-btn-delete ts-x' : 'ss-btn ss-btn-sm ss-btn-danger ts-x'
-      }
-      disabled={busy}
-      onClick={() => {
-        void (async () => {
-          if (!confirming) {
-            setConfirming(true);
-            setTimeout(() => setConfirming(false), 3000);
-            return;
-          }
-          setBusy(true);
-          try {
-            await api.deleteDoc(doc.id);
-            onDeleted();
-          } finally {
-            setBusy(false);
-            setConfirming(false);
-          }
-        })();
-      }}
+    <Confirm
+      size="sm"
+      question={`Delete ${doc.title}, its parsed items and pending suggestions?`}
+      action="Delete"
+      onConfirm={() => void remove()}
     >
-      <Icon name="close" size={14} />
-    </button>
+      <Icon name="trash" size={14} />
+      <span className="ss-sr">Delete PDF</span>
+    </Confirm>
   );
 }
 
 function ParseBadge({ status }: { status: ReferenceDoc['parse_status'] }): JSX.Element | null {
   if (status === 'complete') return null;
-  if (status === 'error') return <span className="ss-tag ss-bad">Error</span>;
-  return <span className="ss-tag ss-warn">Parsing…</span>;
+  if (status === 'error') {
+    return (
+      <Tag tone="bad" icon="close">
+        Error
+      </Tag>
+    );
+  }
+  return <Tag tone="warn">Parsing…</Tag>;
 }
 
 export function UploadDrawer({
@@ -1373,51 +1314,49 @@ export function UploadDrawer({
     }
   };
 
+  // A dropped file is not held to `accept` by the browser, so it is checked here.
+  const choose = (f: File | undefined): void => {
+    if (!f) return;
+    if (f.type !== 'application/pdf' && !/\.pdf$/i.test(f.name)) {
+      setError('Choose a PDF file.');
+      return;
+    }
+    setError(null);
+    setFile(f);
+    if (!title) setTitle(f.name.replace(/\.pdf$/i, ''));
+  };
+
   return (
-    <Modal
+    <AppDialog
       title="Upload reference PDF"
       onClose={onClose}
       actions={
         <>
-          <button type="button" onClick={onClose} disabled={busy} className="ss-btn">
+          <Button onClick={onClose} disabled={busy}>
             Cancel
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="primary"
             onClick={() => void submit()}
             disabled={busy || !file || !title.trim()}
-            className="ss-btn ss-btn-primary"
           >
             {busy ? 'Uploading…' : 'Upload'}
-          </button>
+          </Button>
         </>
       }
     >
-      <div className="ss-field ts-block">
-        <label className="ss-label">File</label>
-        <input
-          type="file"
-          accept="application/pdf"
-          onChange={(e) => {
-            const f = e.target.files?.[0] ?? null;
-            setFile(f);
-            if (f && !title) setTitle(f.name.replace(/\.pdf$/i, ''));
-          }}
-          className="ts-file"
-        />
-      </div>
+      <FileDrop accept="application/pdf" onFiles={(files) => choose(files[0])}>
+        {file ? file.name : 'Drop a PDF here, or choose one'}
+      </FileDrop>
 
-      <div className="ss-field ts-block">
-        <label className="ss-label">Title</label>
-        <input
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="Give it a name you'll recognize later"
-          className="ss-input"
-        />
-      </div>
+      <Field
+        label="Title"
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        placeholder="Give it a name you'll recognize later"
+      />
 
-      <div className="ts-note-box ts-block">
+      <p className="ss-small">
         {tripId == null ? (
           <>
             Drop in any travel document. We'll figure out what it is —
@@ -1431,9 +1370,13 @@ export function UploadDrawer({
             you don't already have appear as swipe-deck suggestions.
           </>
         )}
-      </div>
+      </p>
 
-      {error && <div className="ss-small ts-bad-text ts-block">{error}</div>}
-    </Modal>
+      {error && (
+        <p className="ss-error" role="alert">
+          {error}
+        </p>
+      )}
+    </AppDialog>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Field } from 'stylesheet/react';
 import { api, type ItemKind, type KindDef, type KindFieldDef } from '../api.js';
 
 let kindsCache: KindDef[] | null = null;
@@ -80,7 +81,7 @@ export function KindAttributes({
         <span>{def.label} details</span>
         {def.hint && <span className="ss-hint ts-grow">{def.hint}</span>}
       </div>
-      <div className="ts-two ts-fields">
+      <div className="ts-two">
         {def.fields.map((field) => (
           <FieldInput
             key={field.name}
@@ -110,22 +111,18 @@ function FieldInput({
 
   if (field.type === 'select' && field.options) {
     return (
-      <div className={field.name === 'address' ? 'ss-field ts-wide' : 'ss-field'}>
-        <label className="ss-label">{field.label}</label>
-        <select
+      <div className={field.name === 'address' ? 'ts-wide' : undefined}>
+        <Field
+          label={field.label}
+          options={[
+            { value: '', label: '—' },
+            ...field.options.map((o) => ({ value: o, label: o })),
+          ]}
           value={v}
           onChange={(e) => {
             onChange(e.target.value || undefined);
           }}
-          className="ss-input"
-        >
-          <option value="">—</option>
-          {field.options.map((o) => (
-            <option key={o} value={o}>
-              {o}
-            </option>
-          ))}
-        </select>
+        />
       </div>
     );
   }
@@ -149,23 +146,18 @@ function FieldInput({
     return raw;
   };
 
+  const wide = ['address', 'venue_name', 'property_name'].includes(field.name);
+  const iata = field.type === 'iata';
   return (
-    <div
-      className={
-        field.name === 'address' || field.name === 'venue_name' || field.name === 'property_name'
-          ? 'ss-field ts-wide'
-          : 'ss-field'
-      }
-    >
-      <label className="ss-label">{field.label}</label>
-      <input
+    <div className={[wide ? 'ts-wide' : '', iata ? 'ts-upper' : ''].join(' ').trim() || undefined}>
+      <Field
+        label={field.label}
         type={inputType}
         value={v}
         placeholder={field.placeholder}
         onChange={(e) => onChange(transform(e.target.value))}
         onBlur={onFlush}
-        className={field.type === 'iata' ? 'ss-input ts-upper' : 'ss-input'}
-        maxLength={field.type === 'iata' ? 4 : undefined}
+        maxLength={iata ? 4 : undefined}
       />
     </div>
   );

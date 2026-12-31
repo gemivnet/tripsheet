@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button, Field, Segmented } from 'stylesheet/react';
 import { api, type User } from '../api.js';
 
 export function LoginPage({ onSignedIn }: { onSignedIn: (u: User) => void }): JSX.Element {
@@ -35,37 +36,36 @@ export function LoginPage({ onSignedIn }: { onSignedIn: (u: User) => void }): JS
           </span>
           <h1 className="ts-h2">tripsheet</h1>
         </div>
-        <div className="ss-seg" role="group" aria-label="Log in or sign up">
-          <button type="button" aria-pressed={mode === 'login'} onClick={() => setMode('login')}>
-            Log in
-          </button>
-          <button type="button" aria-pressed={mode === 'signup'} onClick={() => setMode('signup')}>
-            Sign up
-          </button>
-        </div>
+        <Segmented
+          label="Log in or sign up"
+          options={[
+            { value: 'login', label: 'Log in' },
+            { value: 'signup', label: 'Sign up' },
+          ]}
+          value={mode}
+          onChange={(v) => setMode(v === 'signup' ? 'signup' : 'login')}
+        />
         <form className="ss-stack" onSubmit={(e) => void submit(e)}>
-          <input
-            className="ss-input"
+          <Field
+            label="Email"
             type="email"
-            placeholder="email"
+            autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
           />
           {mode === 'signup' && (
-            <input
-              className="ss-input"
-              type="text"
-              placeholder="display name"
+            <Field
+              label="Display name"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               required
             />
           )}
-          <input
-            className="ss-input"
+          <Field
+            label="Password"
             type="password"
-            placeholder="password"
+            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             minLength={mode === 'signup' ? 8 : 1}
@@ -76,9 +76,9 @@ export function LoginPage({ onSignedIn }: { onSignedIn: (u: User) => void }): JS
               {error}
             </p>
           )}
-          <button type="submit" className="ss-btn ss-btn-primary ts-full" disabled={busy}>
+          <Button type="submit" variant="primary" className="ts-full" disabled={busy}>
             {busy ? '…' : mode === 'login' ? 'Log in' : 'Create account'}
-          </button>
+          </Button>
         </form>
       </div>
     </div>

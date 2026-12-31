@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { Item, ItemKind } from '../api.js';
 import { checkinOpensAt } from '../airlineCheckin.js';
+import { Tag } from 'stylesheet/react';
 
 // ─── Item kinds ──────────────────────────────────────────────────────────────
 //
@@ -144,10 +145,10 @@ export function TypePill({
   children?: ReactNode;
 }): JSX.Element {
   return (
-    <span className="ss-tag">
+    <Tag>
       <TypeDot kind={kind} />
       {children ?? KIND_META[kind].label}
-    </span>
+    </Tag>
   );
 }
 
@@ -631,37 +632,4 @@ export function detectWarnings(items: Item[]): string[] {
 
 export function formatTime(t: string | null | undefined): string {
   return t ?? '';
-}
-
-// ─── Dialog ──────────────────────────────────────────────────────────────────
-
-/**
- * A dialog over the page, closed by a click outside it. It is not opened with
- * `showModal`, so toasts raised while it is up still show above it.
- */
-export function Modal({
-  title,
-  onClose,
-  actions,
-  children,
-}: {
-  title: string;
-  onClose: () => void;
-  actions: ReactNode;
-  children: ReactNode;
-}): JSX.Element {
-  return (
-    <div
-      className="ts-modal"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <dialog className="ss-dialog" open aria-label={title}>
-        <h2>{title}</h2>
-        {children}
-        <div className="ss-dialog-actions">{actions}</div>
-      </dialog>
-    </div>
-  );
 }

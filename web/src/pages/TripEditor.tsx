@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   api,
   type ChatMessage,
@@ -12,11 +12,12 @@ import {
 import { ParticipantRibbon } from '../components/ParticipantRibbon.js';
 import { Timeline } from '../components/Timeline.js';
 import { RightPane, UploadDrawer } from '../components/RightPane.js';
-import { Avatar, Svg, addDays, buildDays, compareInDay } from '../components/shared.js';
+import { addDays, buildDays, compareInDay } from '../components/shared.js';
 import { reorderDay } from '../components/reorder.js';
 import { parseAttrs } from '../components/KindAttributes.js';
 import type { EditorState, RightTab } from '../components/editor-state.js';
-import { useToast } from '../components/Toast.js';
+import { TopBar } from '../components/frame.js';
+import { Button, Toolbar, dismiss, notify } from 'stylesheet/react';
 
 export function TripEditorPage({
   tripIdOrSlug,
@@ -52,12 +53,12 @@ export function TripEditorPage({
   const [flyingItemId, setFlyingItemId] = useState<number | null>(null);
 
   const [commentCounts, setCommentCounts] = useState<Record<number, number>>({});
-  const toast = useToast();
 
   const [aiMessages, setAiMessages] = useState<ChatMessage[]>([]);
   const [aiSuggestions, setAiSuggestions] = useState<Suggestion[]>([]);
   const [aiLoading, setAiLoading] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const savedNote = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -175,14 +176,14 @@ export function TripEditorPage({
       try {
         const { item } = await api.createItem(tripId, patch);
         setItems((prev) => [...prev, { ...item, created_by_name: user.display_name }]);
-        toast.success('Item added');
+        notify('Item added.', { tone: 'good' });
         return item;
       } catch {
-        toast.error('Failed to save item — check your connection.');
+        notify('Failed to save item — check your connection.', { tone: 'bad' });
         return null;
       }
     },
-    [tripId, user.display_name, toast],
+    [tripId, user.display_name],
   );
 
   const updateItem = useCallback(
@@ -212,14 +213,16 @@ export function TripEditorPage({
             it.id === id ? { ...it, ...item, created_by_name: it.created_by_name } : it,
           ),
         );
-        toast.success('Saved');
+        // Typing saves as it goes; one note, not one per keystroke.
+        dismiss(savedNote.current);
+        savedNote.current = notify('Saved.', { tone: 'good' });
       } catch {
-        toast.error('Save failed — changes reverted.');
+        notify('Save failed — changes reverted.', { tone: 'bad' });
         const r = await api.getTrip(tripId);
         setItems(r.items);
       }
     },
-    [tripId, toast],
+    [tripId],
   );
 
   const deleteItem = useCallback(
@@ -228,14 +231,14 @@ export function TripEditorPage({
       if (selectedItemId === id) setSelectedItemId(null);
       try {
         await api.deleteItem(tripId, id);
-        toast.info('Item deleted');
+        notify('Item deleted.');
       } catch {
-        toast.error('Delete failed — item restored.');
+        notify('Delete failed — item restored.', { tone: 'bad' });
         const r = await api.getTrip(tripId);
         setItems(r.items);
       }
     },
-    [tripId, selectedItemId, toast],
+    [tripId, selectedItemId],
   );
 
   const reorderItemsInDay = useCallback(
@@ -427,7 +430,7 @@ export function TripEditorPage({
       } catch (e) {
         // The server refuses a card whose change is not a valid item (422); it stays
         // in the list, so say so instead of failing silently.
-        toast.error("Couldn't apply this suggestion. Modify it or dismiss it.");
+        notify("Couldn't apply this suggestion. Modify it or dismiss it.", { tone: 'bad' });
         throw e;
       }
       setAiSuggestions((prev) => prev.filter((x) => x.id !== s.id));
@@ -453,7 +456,7 @@ export function TripEditorPage({
         scrollToItem(returned.id);
       }
     },
-    [scrollToItem, selectedItemId, user.display_name, toast],
+    [scrollToItem, selectedItemId, user.display_name],
   );
 
   const rejectSuggestion = useCallback(async (id: number): Promise<void> => {
@@ -535,62 +538,39 @@ export function TripEditorPage({
   const confirmed = items.filter((it) => !!it.confirmation).length;
 
   return (
-    <div className="ts-app">
-      <header className="ts-header ts-editor-head">
-        <button
-          onClick={onBack}
-          title="All trips"
-          aria-label="All trips"
-          className="ss-btn ss-btn-sm ss-btn-ghost ts-x"
+    <div className="ts-app ts-editor-app">
+      <div className="ts-head">
+        <TopBar user={user} onHome={onBack} onLogout={onLogout} />
+        <Toolbar
+          end={
+            <>
+              <ParticipantRibbon
+                tripId={tripId}
+                participants={participants}
+                onChanged={() => void refreshParticipants()}
+                filter={activeFilter}
+                onFilter={setParticipantFilter}
+              />
+              <Button
+                size="sm"
+                icon="upload"
+                onClick={() => setImportOpen(true)}
+                title="Parse a PDF (confirmation, external itinerary, etc.) into swipeable suggestions"
+              >
+                Import PDF
+              </Button>
+            </>
+          }
         >
-          <Svg d="M19 12H5M12 19l-7-7 7-7" />
-        </button>
-
-        <div className="ts-brand">
-          <span className="ts-mark" aria-hidden="true">
-            t
-          </span>
-          Tripsheet
-        </div>
-
-        <div className="ts-divider" />
-
-        <div className="ts-grow ts-title-block">
-          <div className="ts-tripname ts-ellipsis">{trip.name}</div>
-          <div className="ss-small ss-muted ts-ellipsis">
-            {trip.destination ?? 'No destination set'} · {trip.start_date} → {trip.end_date}
+          <div className="ts-title-block">
+            <h1 className="ts-h2 ts-ellipsis">{trip.name}</h1>
+            <div className="ss-small ss-muted">
+              {trip.destination ?? 'No destination set'} · {trip.start_date} → {trip.end_date} ·{' '}
+              {tripDays} days · {items.length} items · {confirmed}/{items.length} confirmed
+            </div>
           </div>
-        </div>
-
-        <ParticipantRibbon
-          tripId={tripId}
-          participants={participants}
-          onChanged={() => void refreshParticipants()}
-          filter={activeFilter}
-          onFilter={setParticipantFilter}
-        />
-
-        <div className="ss-row ts-stats">
-          <StatPill label="days" value={tripDays} />
-          <StatPill label="items" value={items.length} />
-          <StatPill label="confirmed" value={`${confirmed}/${items.length}`} />
-        </div>
-
-        <div className="ss-row ts-head-actions">
-          <button
-            onClick={() => setImportOpen(true)}
-            title="Parse a PDF (confirmation, external itinerary, etc.) into swipeable suggestions"
-            className="ss-btn ss-btn-sm"
-          >
-            <Svg d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12" size={15} />
-            Import PDF
-          </button>
-          <Avatar name={user.display_name} userId={user.id} size={30} />
-          <button onClick={onLogout} title="Log out" className="ss-btn ss-btn-sm ss-btn-ghost">
-            Log out
-          </button>
-        </div>
-      </header>
+        </Toolbar>
+      </div>
 
       {importOpen && (
         <UploadDrawer
@@ -617,13 +597,5 @@ export function TripEditorPage({
         </div>
       </div>
     </div>
-  );
-}
-
-function StatPill({ label, value }: { label: string; value: number | string }): JSX.Element {
-  return (
-    <span className="ss-tag">
-      <b>{value}</b> {label}
-    </span>
   );
 }
