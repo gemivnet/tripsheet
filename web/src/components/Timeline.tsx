@@ -83,7 +83,7 @@ function DaySection({
     // Positions are counted among the items on screen; with some hidden they would land
     // the item in the wrong place on the full day.
     if (state.participantFilter != null) {
-      notify('Show everyone to reorder or move items.', { tone: 'bad' });
+      notify('Show everyone to reorder or move items.', { tone: 'warn' });
       return;
     }
     // Arrival shadows are display-only; don't include them in reorder math.

@@ -217,7 +217,8 @@ export function TripEditorPage({
         dismiss(savedNote.current);
         savedNote.current = notify('Saved.', { tone: 'good' });
       } catch {
-        notify('Save failed — changes reverted.', { tone: 'bad' });
+        dismiss(savedNote.current);
+        savedNote.current = notify('Save failed — changes reverted.', { tone: 'bad' });
         const r = await api.getTrip(tripId);
         setItems(r.items);
       }
