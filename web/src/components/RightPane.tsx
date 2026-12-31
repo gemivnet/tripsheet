@@ -24,10 +24,10 @@ import {
   Button,
   Chip,
   Confirm,
+  Dialog,
   EmptyState,
   Field,
   FileDrop,
-  Icon,
   IconButton,
   Skeleton,
   Tabs,
@@ -35,7 +35,6 @@ import {
   Toolbar,
   notify,
 } from 'stylesheet/react';
-import { AppDialog } from './frame.js';
 
 const TABS: RightTab[] = ['event', 'comments', 'ai', 'preview', 'pdf'];
 
@@ -347,6 +346,7 @@ function EventTab({ state }: { state: EditorState }): JSX.Element {
         <div className="ts-block">
           <Field
             label="Title"
+            className="ts-strong"
             value={form.title}
             onChange={(e) => set('title', e.target.value)}
             placeholder="Item name…"
@@ -1057,11 +1057,12 @@ function ModifyModal({
 }): JSX.Element {
   const { days } = state;
   const [payload, setPayload] = useState<Record<string, unknown>>(() => parsePayload(suggestion));
-  const [error, setError] = useState<string | null>(null);
   const set = (k: string, v: string): void => setPayload((p) => ({ ...p, [k]: v }));
   const dayDate = (typeof payload.day_date === 'string' && payload.day_date) || days[0]?.date || '';
   return (
-    <AppDialog
+    <Dialog
+      open
+      closeOutside
       title="Edit before adding"
       onClose={onClose}
       actions={
@@ -1069,14 +1070,8 @@ function ModifyModal({
           <Button onClick={onClose}>Cancel</Button>
           <Button
             variant="primary"
-            // On failure the dialog stays open with the edits and says so itself: a note
-            // at the bottom of the page would be behind it.
-            onClick={() => {
-              setError(null);
-              void onSave({ ...payload, day_date: dayDate }).catch(() =>
-                setError("Couldn't apply this suggestion. Modify it or dismiss it."),
-              );
-            }}
+            // On failure the dialog stays open with the edits (a refused accept shows a note).
+            onClick={() => void onSave({ ...payload, day_date: dayDate }).catch(() => undefined)}
           >
             Add
           </Button>
@@ -1098,12 +1093,7 @@ function ModifyModal({
         value={dayDate}
         onChange={(e) => set('day_date', e.target.value)}
       />
-      {error && (
-        <p className="ss-error" role="alert">
-          {error}
-        </p>
-      )}
-    </AppDialog>
+    </Dialog>
   );
 }
 
@@ -1223,21 +1213,15 @@ function ReimportButton({ state, doc }: { state: EditorState; doc: ReferenceDoc 
     }
   };
 
-  if (busy) {
-    return (
-      <Button size="sm" disabled>
-        Working…
-      </Button>
-    );
-  }
   return (
     <Confirm
       size="sm"
+      disabled={busy}
       question={`Delete all ${itemCount} item${itemCount === 1 ? '' : 's'} and rebuild from "${doc.title}"?`}
       action="Confirm reimport"
       onConfirm={() => void reimport()}
     >
-      Reimport
+      {busy ? 'Working…' : 'Reimport'}
     </Confirm>
   );
 }
@@ -1263,9 +1247,10 @@ function DocDeleteButton({
       question={`Delete ${doc.title}, its parsed items and pending suggestions?`}
       action="Delete"
       onConfirm={() => void remove()}
+      icon="trash"
+      label="Delete PDF"
     >
-      <Icon name="trash" size={14} />
-      <span className="ss-sr">Delete PDF</span>
+      {null}
     </Confirm>
   );
 }
@@ -1314,20 +1299,16 @@ export function UploadDrawer({
     }
   };
 
-  // A dropped file is not held to `accept` by the browser, so it is checked here.
   const choose = (f: File | undefined): void => {
     if (!f) return;
-    if (f.type !== 'application/pdf' && !/\.pdf$/i.test(f.name)) {
-      setError('Choose a PDF file.');
-      return;
-    }
-    setError(null);
     setFile(f);
     if (!title) setTitle(f.name.replace(/\.pdf$/i, ''));
   };
 
   return (
-    <AppDialog
+    <Dialog
+      open
+      closeOutside
       title="Upload reference PDF"
       onClose={onClose}
       actions={
@@ -1377,6 +1358,6 @@ export function UploadDrawer({
           {error}
         </p>
       )}
-    </AppDialog>
+    </Dialog>
   );
 }

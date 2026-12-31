@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Item, Participant } from '../api.js';
 import { Avatar, Svg, TypeDot, TypePill, cssVars, type Day } from './shared.js';
-import { Banner, Button, Confirm, Icon, IconButton, Tag, notify } from 'stylesheet/react';
-import { AppDialog } from './frame.js';
+import { Banner, Button, Confirm, Dialog, IconButton, Tag, notify } from 'stylesheet/react';
 import type { EditorState } from './editor-state.js';
 import { dropIndex } from './reorder.js';
 
@@ -343,7 +342,9 @@ function DeleteDayPrompt({
 }): JSX.Element {
   const count = day.items.filter((it) => !it._arrivalShadow && !it._checkInOpen).length;
   return (
-    <AppDialog
+    <Dialog
+      open
+      closeOutside
       title={`Delete ${day.label}?`}
       onClose={onCancel}
       actions={
@@ -363,7 +364,7 @@ function DeleteDayPrompt({
           ? `${count} item${count === 1 ? '' : 's'} will be removed.`
           : 'This day has no items.'}
       </p>
-    </AppDialog>
+    </Dialog>
   );
 }
 
@@ -1018,9 +1019,10 @@ function ItemCard({
             question={`Delete ${smartDisplay(item).primary}?`}
             action="Delete"
             onConfirm={() => void deleteItem(item.id)}
+            icon="trash"
+            label="Delete this item"
           >
-            <Icon name="trash" size={14} />
-            <span className="ss-sr">Delete this item</span>
+            {null}
           </Confirm>
         </div>
       )}

@@ -149,8 +149,9 @@ function FieldInput({
   const wide = ['address', 'venue_name', 'property_name'].includes(field.name);
   const iata = field.type === 'iata';
   return (
-    <div className={[wide ? 'ts-wide' : '', iata ? 'ts-upper' : ''].join(' ').trim() || undefined}>
+    <div className={wide ? 'ts-wide' : undefined}>
       <Field
+        className={iata ? 'ts-upper' : undefined}
         label={field.label}
         type={inputType}
         value={v}

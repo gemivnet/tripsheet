@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { api, type Participant } from '../api.js';
 import { cssVars } from './shared.js';
-import { Button, Confirm, Field, IconButton } from 'stylesheet/react';
-import { AppDialog } from './frame.js';
+import { Button, Confirm, Dialog, Field, IconButton } from 'stylesheet/react';
 
 /**
  * Trip-level participant manager — a row of colored chips with a "+"
@@ -129,7 +128,9 @@ function ParticipantEditPopover({
   };
 
   return (
-    <AppDialog
+    <Dialog
+      open
+      closeOutside
       title={`Edit ${participant.display_name}`}
       onClose={onClose}
       actions={
@@ -173,7 +174,7 @@ function ParticipantEditPopover({
           ? 'Show everyone on the timeline'
           : `Show only ${participant.display_name}'s items`}
       </Button>
-    </AppDialog>
+    </Dialog>
   );
 }
 
